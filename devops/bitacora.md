@@ -385,9 +385,15 @@ Stack tecnológico:
   un script nuevo (`devops/ci/verificar_telemetria.py`) falla si no llegan métricas, trazas o logs.
 - Se agregó `devops/otel/compose.yaml`, que se suma al compose del grupo sin modificarlo, para ver la
   telemetría en local o mandarla a Grafana Cloud.
+- G13 mergeó el PR #14 del CI (`61929d8`) y, por su cuenta, agregó la métrica
+  `m5.solicitudes.creadas` para la solicitud inmediata (PR #15). Con la instrumentación nueva, esa
+  métrica llega a `otel-lgtm` con `origen="inmediata"`, `tipo_vehiculo="auto"` y `m5_impl="G13"`: es
+  la primera métrica propia del módulo funcionando de punta a punta. La repetición idempotente del E2E
+  no se cuenta, como corresponde.
 - Hallazgos para G13:
-  - De las tres métricas de negocio, solo se registra la de ofertas vencidas; las demás están en su
-    guía pero no conectadas al código.
+  - De las métricas de negocio, se registran las ofertas vencidas y las solicitudes creadas
+    (inmediatas); faltan el tiempo hasta la asignación, las solicitudes cerradas y las creadas desde
+    una reserva.
   - En `m5.solicitudes.cerradas` usan el atributo `estado` en lugar de `resultado`.
   - La librería `httpx` loguea en nivel INFO la URL completa de cada llamada, y la búsqueda en M4
     lleva las coordenadas del cliente en la URL. El contrato de M4 y RNF-19 piden no registrarlas.
@@ -398,8 +404,8 @@ Stack tecnológico:
 | Módulo | M5 (G13) |
 | Objetivo | Tener OpenTelemetry funcionando en G13 y verificado en el CI |
 | Decisiones/acuerdos | Autoinstrumentación con `opentelemetry-instrument` en lugar de configurar el SDK en el código. Verificación en el CI contra `otel-lgtm`, sin depender de Grafana Cloud. Las métricas de negocio y el ajuste de logs quedan del lado del grupo, según el contrato |
-| Repositorio/issue/PR | G13, branch `devops/otel` (PR a abrir) |
-| Evidencia | Local: E2E 45/45 con la app instrumentada; en `otel-lgtm`, 24 requests medidos, 9 llamadas a otros módulos, 26 trazas y 9 logs con `trace_id`. Tests unitarios sin cambios (43/62) |
+| Repositorio/issue/PR | G13, branch `devops/otel` (PR a abrir). PR #14 del CI mergeado en `main` (`61929d8`) |
+| Evidencia | Local, con el `main` actual de G13: E2E 45/45 con la app instrumentada; en `otel-lgtm`, 24 requests medidos, 9 llamadas a otros módulos, trazas, 9 logs con `trace_id` y `m5_solicitudes_creadas_total` = 1. Tests unitarios: los mismos que en `main` (43/69; las 26 fallas son de RF-5.5, cuyos tests ya se adaptaron pero el código todavía no se mergeó) |
 | Resultado | Métricas técnicas, trazas y logs de G13 funcionando y verificados automáticamente |
 | Dificultad o bloqueo | Las métricas de negocio dependen de que G13 las conecte en su código |
 | Siguiente acción | Abrir el PR de OpenTelemetry en G13, pasarle al grupo los pendientes, mandar datos a Grafana Cloud para el tablero preliminar e instrumentar G04 |
