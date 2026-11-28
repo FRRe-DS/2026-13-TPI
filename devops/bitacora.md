@@ -328,4 +328,147 @@ Stack tecnológico:
 | Dificultad o bloqueo | Cambios de G04 en paralelo generaron conflictos con los PR abiertos. La imagen pesa ~800 MB porque el CLI de Prisma queda instalado: hay que achicarla antes del despliegue |
 | Siguiente acción | Que G04 rote los secretos y mergee los PR #1 y #2; avisarle de la ruta vieja de ofertas |
 
+### 28/11/2026 - Cuenta de Grafana Cloud y contrato DevOps de M5
+
+- Se creó la cuenta de Grafana Cloud en el plan gratuito, con el stack en la región
+  `prod-sa-east-1` (São Paulo). Según la página oficial de precios (consultada el 28/11), el plan
+  gratuito no vence ni pide tarjeta, e incluye 10.000 series de métricas activas, 50 GB/mes de logs,
+  50 GB/mes de trazas, 3 usuarios y **14 días de retención**. Por la retención, las evidencias del
+  tablero y de las pruebas de carga se van a exportar apenas se generen.
+- Se obtuvieron el endpoint OTLP (`https://otlp-gateway-prod-sa-east-1.grafana.net/otlp`) y la
+  credencial de envío, que se guarda como secret de GitHub Actions en los dos repositorios, nunca en
+  el código.
+- Se redactó el contrato DevOps de M5 (versión 1), que fija para G04 y G13: la identidad del servicio
+  en OpenTelemetry, las variables de entorno, las rutas de salud, los nombres y atributos de las
+  métricas técnicas y de negocio, las trazas, los campos de log y los estados normalizados.
+- Decisiones del contrato:
+  - Un `service.name` por implementación (`m5-g04` y `m5-g13`), porque Grafana Cloud arma la
+    etiqueta `job` con él y así también las métricas técnicas se filtran por implementación.
+  - El atributo `m5.impl` en todas las métricas de negocio.
+  - Ningún id ni coordenada como atributo de métrica: los ids van en trazas y logs.
+  - Las tres métricas propias: tiempo hasta la asignación, solicitudes cerradas por resultado (más las
+    creadas) y ofertas finalizadas por resultado.
+- G13 ya registra las tres métricas en su código, pero sin el SDK configurado no se exportan, y en
+  `m5.solicitudes.cerradas` usa el atributo `estado` en lugar de `resultado`. G04 todavía no registra
+  ninguna.
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G04 y G13) |
+| Objetivo | Tener la plataforma de observabilidad y un contrato común antes de instrumentar |
+| Decisiones/acuerdos | Grafana Cloud Free como plataforma, en São Paulo. Contrato v1: un `service.name` por implementación, `m5.impl` en las métricas de negocio, ids solo en trazas y logs. Validación local y en el CI con `grafana/otel-lgtm`, sin depender de la cuenta |
+| Repositorio/issue/PR | Contrato en `devops/contrato-devops-m5.md` de los dos repositorios (G04: PR #2; G13: PR #14) |
+| Evidencia | Página oficial de precios de Grafana Cloud (28/11). Stack creado en `prod-sa-east-1` |
+| Resultado | Plataforma lista y contrato redactado |
+| Dificultad o bloqueo | Retención de 14 días en el plan gratuito |
+| Siguiente acción | Instrumentar G13 (configuración del SDK y autoinstrumentación) y G04; pasarles a los grupos la guía de las métricas de negocio |
+
+### 28/11/2026 - OpenTelemetry en G13
+
+- Se instrumentó G13 **sin cambiar su código**: el `Dockerfile` arranca la app con
+  `opentelemetry-instrument`, que configura el SDK y autoinstrumenta FastAPI, SQLAlchemy, httpx y
+  logging. Se agregaron a `requirements.txt` las instrumentaciones necesarias, con versiones
+  compatibles con la `opentelemetry-api` 1.45.1 que el grupo ya tenía fijada, y los valores por
+  defecto del contrato como variables de entorno.
+- Se probó localmente contra `grafana/otel-lgtm` (Grafana, Prometheus, Tempo y Loki en un
+  contenedor) mientras corría el E2E:
+  - **Métricas:** llegan con la etiqueta `job="m5/m5-g13"`, como prevé el contrato. Salen las de
+    requests por endpoint con su latencia, las llamadas a los otros módulos y la CPU y memoria del
+    proceso. Cada request del E2E se contó exactamente una vez: la instrumentación que el grupo ya
+    tenía en el código no duplica.
+  - **Trazas:** la creación de una solicitud queda como una traza de 24 spans, con la clave de
+    idempotencia, el token de M1, el estado de cuenta en M2, los INSERT, el aviso a M8 y la búsqueda
+    en segundo plano en M4.
+  - **Logs:** llegan a Loki con su `trace_id`, así que se puede ir de un log a su traza.
+- Se agregó al job `e2e` del CI: la app corre con telemetría hacia un `otel-lgtm` del propio job, y
+  un script nuevo (`devops/ci/verificar_telemetria.py`) falla si no llegan métricas, trazas o logs.
+- Se agregó `devops/otel/compose.yaml`, que se suma al compose del grupo sin modificarlo, para ver la
+  telemetría en local o mandarla a Grafana Cloud.
+- G13 mergeó el PR #14 del CI (`61929d8`) y, por su cuenta, agregó la métrica
+  `m5.solicitudes.creadas` para la solicitud inmediata (PR #15). Con la instrumentación nueva, esa
+  métrica llega a `otel-lgtm` con `origen="inmediata"`, `tipo_vehiculo="auto"` y `m5_impl="G13"`: es
+  la primera métrica propia del módulo funcionando de punta a punta. La repetición idempotente del E2E
+  no se cuenta, como corresponde.
+- Hallazgos para G13:
+  - De las métricas de negocio, se registran las ofertas vencidas y las solicitudes creadas
+    (inmediatas); faltan el tiempo hasta la asignación, las solicitudes cerradas y las creadas desde
+    una reserva.
+  - En `m5.solicitudes.cerradas` usan el atributo `estado` en lugar de `resultado`.
+  - La librería `httpx` loguea en nivel INFO la URL completa de cada llamada, y la búsqueda en M4
+    lleva las coordenadas del cliente en la URL. El contrato de M4 y RNF-19 piden no registrarlas.
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G13) |
+| Objetivo | Tener OpenTelemetry funcionando en G13 y verificado en el CI |
+| Decisiones/acuerdos | Autoinstrumentación con `opentelemetry-instrument` en lugar de configurar el SDK en el código. Verificación en el CI contra `otel-lgtm`, sin depender de Grafana Cloud. Las métricas de negocio y el ajuste de logs quedan del lado del grupo, según el contrato |
+| Repositorio/issue/PR | G13, PR #16 (https://github.com/FRRe-DS/2026-13-TPI/pull/16), branch `devops/otel`. PR #14 del CI mergeado en `main` (`61929d8`) |
+| Evidencia | Local, con el `main` actual de G13: E2E 45/45 con la app instrumentada; en `otel-lgtm`, 24 requests medidos, 9 llamadas a otros módulos, trazas, 9 logs con `trace_id` y `m5_solicitudes_creadas_total` = 1. Tests unitarios: los mismos que en `main` (43/69; las 26 fallas son de RF-5.5, cuyos tests ya se adaptaron pero el código todavía no se mergeó). CI del PR #16 (https://github.com/FRRe-DS/2026-13-TPI/actions/runs/46192592687): `build`, `e2e` (con la verificación de telemetría), `sast`, `secrets` y `docker` en verde; `unit-tests` en rojo por esas 26 fallas |
+| Resultado | Métricas técnicas, trazas y logs de G13 funcionando y verificados automáticamente |
+| Dificultad o bloqueo | Las métricas de negocio dependen de que G13 las conecte en su código |
+| Siguiente acción | Que G13 mergee el PR #16 y complete las métricas de negocio; mandar datos a Grafana Cloud para el tablero preliminar; instrumentar G04 |
+
+### 28/11/2026 - OpenTelemetry en G04
+
+- Se instrumentó G04 **sin cambiar `src/`**: un archivo de arranque (`devops/otel/telemetria.cjs`) se
+  carga antes que la app con `node --require`, configura el SDK y autoinstrumenta HTTP/Express,
+  `fetch` (las llamadas a los otros módulos), Prisma, pino y amqplib. Se agregó también
+  `host-metrics`, para que CPU y memoria salgan con los mismos nombres OpenTelemetry que en G13. El
+  `Dockerfile` arranca con ese archivo y trae los valores por defecto del contrato.
+- Se probó con la imagen contra `grafana/otel-lgtm` mientras corría el E2E (35/35):
+  - **Métricas:** llegan con `job="m5/m5-g04"`: requests por endpoint (con las rutas como plantilla,
+    por ejemplo `:offerId`), llamadas a los otros módulos, CPU, memoria y el runtime de Node.
+  - **Trazas:** al principio tenían 104 spans por request, casi todos de cada middleware de Express
+    y de pasos internos de Prisma. Se recortaron a lo útil (manejadores, transacciones y consultas
+    SQL) y quedaron en 57, sin perder información.
+  - **Logs:** los logs JSON de pino llevan `trace_id` y `span_id`, y también llegan a Loki.
+- **Evidencia de la asignación única (RNF-08) en las trazas:** en las dos aceptaciones simultáneas
+  del E2E se ve cómo funciona. La que gana abre la transacción y su `UPDATE` condicional la asigna;
+  después hace commit, pide el vehículo a M3, crea el viaje en M6, encola los eventos para M8 y
+  libera a los conductores en M4. La que pierde abre la transacción, su `UPDATE` no encuentra la
+  solicitud en `buscando`, hace **rollback** y responde 409.
+- Diferencia entre lenguajes: Node publica CPU y memoria sin unidad, así que en Prometheus quedan sin
+  los sufijos `_ratio` y `_bytes` que tienen en G13. El nombre OpenTelemetry es el mismo; las
+  consultas del tablero y el script de verificación aceptan las dos formas. Quedó documentado en el
+  contrato, que ahora tiene todos los puntos verificados en los dos lenguajes.
+- Se agregó la verificación de telemetría al job `e2e` de G04, con el mismo script que en G13.
+- En una de 16 corridas falló un test unitario de G04 que no se pudo reproducir: hay un test
+  inestable en su suite, con muy baja frecuencia.
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G04) |
+| Objetivo | Tener OpenTelemetry funcionando en G04 con el mismo contrato que G13 |
+| Decisiones/acuerdos | Archivo de arranque propio en `devops/otel/` en lugar del arranque automático, para sumar `host-metrics` sin tocar `src/`. Recorte de spans de poco valor para que las trazas se puedan leer y no consuman la cuota bajo carga. Las métricas de negocio quedan del lado de G04, según el contrato |
+| Repositorio/issue/PR | G04, PR #3 (https://github.com/FRRe-DS/2026-04-TPI/pull/3), branch `devops/otel` |
+| Evidencia | Local, con la imagen: E2E 35/35; en `otel-lgtm`, 35 requests medidos, 83 llamadas a otros módulos, CPU y memoria, trazas y 37 logs con `trace_id`. Trazas de las dos aceptaciones simultáneas: commit (57 spans, 200) y rollback (17 spans, 409). Tests unitarios: 207/207. CI del PR #3 (https://github.com/FRRe-DS/2026-04-TPI/actions/runs/46200306707): `build`, `unit-tests`, `e2e` (con la verificación de telemetría), `sast` y `docker` en verde; `secrets` en rojo por los secretos de G04 |
+| Resultado | G04 y G13 exportan las mismas señales con el mismo contrato: el tablero puede comparar las dos implementaciones |
+| Dificultad o bloqueo | G04 todavía no registra ninguna métrica de negocio |
+| Siguiente acción | Que G04 mergee los PR #1, #2 y #3 y registre las métricas de negocio; mandar datos a Grafana Cloud y armar el tablero preliminar |
+
+### 28/11/2026 - Acuerdo con los grupos: DevOps mergea sus propios PR
+
+- Un integrante de G04 y uno de G13 autorizaron al equipo DevOps a mergear sus propios PR en los
+  repositorios de cada grupo, sin esperar la revisión. Los grupos revisan los cambios en el
+  historial.
+- Los cambios de DevOps se siguen haciendo por branch y PR, para mantener la trazabilidad. Lo que
+  toque la lógica funcional de los grupos se sigue coordinando con ellos.
+- Se les envió a los dos grupos la lista de pendientes de su lado (métricas de negocio, logs,
+  secretos y merges pendientes).
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G04 y G13) |
+| Objetivo | Destrabar la integración de los PR de DevOps |
+| Decisiones/acuerdos | DevOps mergea sus PR en G04 y G13; los grupos revisan en el historial |
+| Repositorio/issue/PR | — |
+| Evidencia | Mensajes de los integrantes de G04 y G13 (capturas de WhatsApp del 28/11) |
+| Resultado | Los PR de DevOps ya no dependen de la revisión de los grupos para entrar en `main` |
+| Dificultad o bloqueo | — |
+| Siguiente acción | Mergear los PR pendientes (G04: #1, #2 y #3; G13: #16) |
+
 ## Carga y cierre

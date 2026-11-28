@@ -38,3 +38,11 @@ PyJWT[crypto]
 opentelemetry-sdk
 opentelemetry-exporter-otlp
 opentelemetry-instrumentation-fastapi
+
+# Observabilidad - equipo DevOps: autoinstrumentacion con opentelemetry-instrument
+# (versiones compatibles con opentelemetry-api 1.45.1; ver devops/contrato-devops-m5.md)
+opentelemetry-distro==0.66b1
+opentelemetry-instrumentation-sqlalchemy==0.66b1
+opentelemetry-instrumentation-httpx==0.66b1
+opentelemetry-instrumentation-logging==0.66b1
+opentelemetry-instrumentation-system-metrics==0.66b1
