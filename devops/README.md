@@ -16,13 +16,15 @@ devops/
 ├── ci/
 │   ├── junit_summary.py       resumen de tests (JUnit) en la página de la ejecución
 │   ├── sarif_gate.py          Quality Gate de SAST sobre los resultados de CodeQL
-│   └── m1_tokens_prueba.py    reemplazo de Keycloak en el CI: clave y tokens de prueba
+│   ├── m1_tokens_prueba.py    reemplazo de Keycloak en el CI: clave y tokens de prueba
+│   └── verificar_telemetria.py  verifica que métricas, trazas y logs lleguen a otel-lgtm
 ├── k6/
 │   ├── e2e.js                 flujo E2E (igual en G04 y G13)
 │   └── lib/
 │       ├── api.js             adaptador de la API de G13 (lo único que cambia entre repos)
 │       └── mocks.js           consultas al mock para verificar las llamadas a otros módulos
-└── mocks/mappings/            mocks de los módulos dependientes (WireMock), iguales en G04
+├── mocks/mappings/            mocks de los módulos dependientes (WireMock), iguales en G04
+└── otel/compose.yaml          telemetría local: se suma a compose.yaml y agrega otel-lgtm
 ```
 
 ## Pipeline (`ci.yml`)
@@ -34,7 +36,7 @@ Se ejecuta al **abrir o actualizar un PR hacia `main`**, en cada **push a `main`
 |---|---|---|
 | `build` | `pip install`, compilación y que `app.main` cargue | Bloquea `unit-tests`, `e2e` y `docker` |
 | `unit-tests` | `pytest` (SQLite, como hoy). Publica el resumen y el reporte JUnit | Falla si algún test falla |
-| `e2e` | La app con **MySQL 8.4 real** y **mocks de M1, M2, M4 y M8**, recorrida con **k6** | Falla si alguna verificación falla |
+| `e2e` | La app con **MySQL 8.4 real** y **mocks de M1, M2, M4 y M8**, recorrida con **k6**. Además verifica que la telemetría (métricas, trazas y logs) llegue a **otel-lgtm** | Falla si alguna verificación falla o si falta alguna señal |
 | `sast` | **CodeQL** (`security-extended`) + Quality Gate | Falla con alertas **altas o críticas** |
 | `secrets` | **gitleaks** sobre el árbol actual y los commits nuevos | Falla si encuentra un secreto |
 | `docker` | Build de la imagen con el `Dockerfile` actual (no se publica) | Falla si no construye |
@@ -86,6 +88,36 @@ También están los de M4 (estimación de ruta y reserva), M6 (crear viaje), M7 
 
 Los tokens de prueba los firma `devops/ci/m1_tokens_prueba.py` con una clave RSA que se genera en
 cada corrida y se descarta al terminar: no hay secretos en el repo.
+
+## Telemetría (OpenTelemetry)
+
+Según `devops/contrato-devops-m5.md`. **No requiere cambios en el código:** el `Dockerfile` arranca
+la app con `opentelemetry-instrument`, que configura el SDK y autoinstrumenta FastAPI, SQLAlchemy,
+httpx y logging. Con eso salen:
+
+- **Métricas:** requests por endpoint con su latencia (`http.server.request.duration`), llamadas a
+  los otros módulos (`http.client.request.duration`), CPU y memoria del proceso, y las métricas de
+  negocio que registra `app/observability/metricas.py`.
+- **Trazas:** cada request con sus consultas a MySQL y sus llamadas a M1, M2, M4 y M8, incluida la
+  búsqueda que corre en segundo plano.
+- **Logs:** con el `trace_id` de la operación, para ir del log a la traza.
+
+La configuración va por variables de entorno (valores por defecto en el `Dockerfile`). El destino se
+pasa al contenedor: `OTEL_EXPORTER_OTLP_ENDPOINT` y, para Grafana Cloud, `OTEL_EXPORTER_OTLP_HEADERS`
+(secret: en Python va `Basic%20` en lugar de `Basic `). `OTEL_SDK_DISABLED=true` la apaga.
+
+Para verla en local, con Grafana en http://localhost:3000:
+
+```bash
+docker compose -f compose.yaml -f devops/otel/compose.yaml up --build
+```
+
+**Pendiente del lado de G13** (ver el contrato, §4.2 y §6):
+- Registrar las métricas de negocio que hoy están solo en la guía (`registrar_tiempo_asignacion`,
+  `registrar_solicitud_cerrada`, más `m5.solicitudes.creadas`), y usar el atributo `resultado` en
+  lugar de `estado` en `m5.solicitudes.cerradas`.
+- Subir a WARNING el logger de `httpx`: hoy loguea en INFO la URL completa de cada llamada, y la
+  búsqueda en M4 lleva las coordenadas del cliente en la URL.
 
 ## Correrlo localmente
 

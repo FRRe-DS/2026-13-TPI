@@ -364,4 +364,44 @@ Stack tecnológico:
 | Dificultad o bloqueo | Retención de 14 días en el plan gratuito |
 | Siguiente acción | Instrumentar G13 (configuración del SDK y autoinstrumentación) y G04; pasarles a los grupos la guía de las métricas de negocio |
 
+### 28/11/2026 - OpenTelemetry en G13
+
+- Se instrumentó G13 **sin cambiar su código**: el `Dockerfile` arranca la app con
+  `opentelemetry-instrument`, que configura el SDK y autoinstrumenta FastAPI, SQLAlchemy, httpx y
+  logging. Se agregaron a `requirements.txt` las instrumentaciones necesarias, con versiones
+  compatibles con la `opentelemetry-api` 1.45.1 que el grupo ya tenía fijada, y los valores por
+  defecto del contrato como variables de entorno.
+- Se probó localmente contra `grafana/otel-lgtm` (Grafana, Prometheus, Tempo y Loki en un
+  contenedor) mientras corría el E2E:
+  - **Métricas:** llegan con la etiqueta `job="m5/m5-g13"`, como prevé el contrato. Salen las de
+    requests por endpoint con su latencia, las llamadas a los otros módulos y la CPU y memoria del
+    proceso. Cada request del E2E se contó exactamente una vez: la instrumentación que el grupo ya
+    tenía en el código no duplica.
+  - **Trazas:** la creación de una solicitud queda como una traza de 24 spans, con la clave de
+    idempotencia, el token de M1, el estado de cuenta en M2, los INSERT, el aviso a M8 y la búsqueda
+    en segundo plano en M4.
+  - **Logs:** llegan a Loki con su `trace_id`, así que se puede ir de un log a su traza.
+- Se agregó al job `e2e` del CI: la app corre con telemetría hacia un `otel-lgtm` del propio job, y
+  un script nuevo (`devops/ci/verificar_telemetria.py`) falla si no llegan métricas, trazas o logs.
+- Se agregó `devops/otel/compose.yaml`, que se suma al compose del grupo sin modificarlo, para ver la
+  telemetría en local o mandarla a Grafana Cloud.
+- Hallazgos para G13:
+  - De las tres métricas de negocio, solo se registra la de ofertas vencidas; las demás están en su
+    guía pero no conectadas al código.
+  - En `m5.solicitudes.cerradas` usan el atributo `estado` en lugar de `resultado`.
+  - La librería `httpx` loguea en nivel INFO la URL completa de cada llamada, y la búsqueda en M4
+    lleva las coordenadas del cliente en la URL. El contrato de M4 y RNF-19 piden no registrarlas.
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G13) |
+| Objetivo | Tener OpenTelemetry funcionando en G13 y verificado en el CI |
+| Decisiones/acuerdos | Autoinstrumentación con `opentelemetry-instrument` en lugar de configurar el SDK en el código. Verificación en el CI contra `otel-lgtm`, sin depender de Grafana Cloud. Las métricas de negocio y el ajuste de logs quedan del lado del grupo, según el contrato |
+| Repositorio/issue/PR | G13, branch `devops/otel` (PR a abrir) |
+| Evidencia | Local: E2E 45/45 con la app instrumentada; en `otel-lgtm`, 24 requests medidos, 9 llamadas a otros módulos, 26 trazas y 9 logs con `trace_id`. Tests unitarios sin cambios (43/62) |
+| Resultado | Métricas técnicas, trazas y logs de G13 funcionando y verificados automáticamente |
+| Dificultad o bloqueo | Las métricas de negocio dependen de que G13 las conecte en su código |
+| Siguiente acción | Abrir el PR de OpenTelemetry en G13, pasarle al grupo los pendientes, mandar datos a Grafana Cloud para el tablero preliminar e instrumentar G04 |
+
 ## Carga y cierre

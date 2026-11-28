@@ -1,0 +1,29 @@
+# Telemetría local de M5 (G13) - equipo DevOps. Se suma al compose.yaml del proyecto sin
+# modificarlo:
+#
+#   docker compose -f compose.yaml -f devops/otel/compose.yaml up --build
+#
+# Por defecto la app manda métricas, trazas y logs a otel-lgtm (Grafana, Prometheus, Tempo y Loki
+# en un contenedor): abrir http://localhost:3000 (Explore o Drilldown).
+#
+# Para mandar a Grafana Cloud en lugar de otel-lgtm, definir en el .env (nunca en el repo):
+#   OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-sa-east-1.grafana.net/otlp
+#   OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<credencial>   (en Python va %20, no un espacio)
+#
+# El resto de la configuración OTel viene del Dockerfile (ver devops/contrato-devops-m5.md).
+
+services:
+  api:
+    command: opentelemetry-instrument uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://lgtm:4318}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=m5,service.version=dev,deployment.environment.name=local,m5.impl=G13
+    depends_on:
+      - lgtm
+
+  lgtm:
+    image: grafana/otel-lgtm:0.41.2
+    container_name: m5_lgtm
+    ports:
+      - "3000:3000"
