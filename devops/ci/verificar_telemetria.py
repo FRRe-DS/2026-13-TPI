@@ -45,9 +45,11 @@ def chequeos(servicio: str, namespace: str):
          lambda: prometheus(f'sum(http_server_request_duration_seconds_count{{job="{job}"}})')),
         ("Métricas: llamadas a otros módulos (http.client.request.duration)",
          lambda: prometheus(f'sum(http_client_request_duration_seconds_count{{job="{job}"}})')),
+        # process.cpu.utilization y process.memory.usage: Python los publica con unidad (sufijos
+        # _ratio y _bytes en Prometheus) y Node sin unidad (sin sufijo). Se aceptan las dos formas.
         ("Métricas: CPU y memoria del proceso",
-         lambda: prometheus(f'count(process_cpu_utilization_ratio{{job="{job}"}}) '
-                            f'+ count(process_memory_usage_bytes{{job="{job}"}})')),
+         lambda: prometheus(f'count({{__name__=~"process_cpu_utilization(_ratio)?",job="{job}"}}) '
+                            f'+ count({{__name__=~"process_memory_usage(_bytes)?",job="{job}"}})')),
         ("Trazas en Tempo",
          lambda: len(get_json(f"{TEMPO}/api/search",
                               {"tags": f"service.name={servicio}", "limit": 100}).get("traces", []))),
