@@ -18,6 +18,13 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
 
+  redis:
+    image: redis:7-alpine
+    container_name: m5_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
   api:
     build: .
     container_name: m5_api
@@ -38,6 +45,10 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
 
+      # Configuracion de Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+
       # M1 - Autenticación
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-}
@@ -52,6 +63,7 @@ services:
 
     depends_on:
       - mysql
+      - redis
 
 volumes:
   mysql_data:

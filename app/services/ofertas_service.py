@@ -6,6 +6,7 @@ from app.models.oferta import Oferta
 from app.models.solicitud import Solicitud
 from app.schemas.oferta import ItemOfertaM3, LoteOfertasM3
 from app.observability.metricas import registrar_oferta_finalizada
+from app.cache.redis_client import registrar_oferta_ttl
 PLAZO_OFERTA_SEGUNDOS = 30
 
 
@@ -33,6 +34,11 @@ def emitir_lote_ofertas(
     db.commit()
     for oferta in ofertas_creadas:
         db.refresh(oferta)
+        registrar_oferta_ttl(
+            oferta_id=str(oferta.oferta_id),
+            solicitud_id=str(solicitud.solicitud_id),
+            ttl_segundos=PLAZO_OFERTA_SEGUNDOS,
+        )
 
     return LoteOfertasM3(
         solicitud_id=solicitud.solicitud_id,

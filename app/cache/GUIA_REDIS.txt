@@ -1,0 +1,106 @@
+================================================================================
+GUIA DE INTEGRACION DE REDIS - RNF-11 (MODULO M5 - GRUPO 13)
+================================================================================
+
+REGLA GENERAL:
+MySQL sigue siendo la fuente de verdad persistente. Redis se usa unicamente
+para:
+  1. Controlar vencimientos rapidos mediante TTL (30 segundos en ofertas).
+  2. Evitar condiciones de carrera con locks atomicos (SET NX EX).
+  3. Invalidar claves cuando una oferta o solicitud cambia de estado.
+
+Nota: Todas las funciones en `app/cache/redis_client.py` capturan `RedisError`
+internamente. Si Redis cae, la API no se rompe y continua operando con MySQL.
+
+Importaciones disponibles desde `app/cache/redis_client.py`:
+    from app.cache.redis_client import (
+        redis_client,
+        registrar_oferta_ttl,
+        oferta_sigue_vigente_en_cache,
+        invalidar_oferta_en_cache,
+        adquirir_lock_asignacion,
+        liberar_lock_asignacion,
+    )
+
+--------------------------------------------------------------------------------
+1. RF-5.4 - Emision de ofertas con TTL (YA IMPLEMENTADO en ofertas_service.py)
+--------------------------------------------------------------------------------
+Al emitir el lote de ofertas, cada oferta queda registrada en Redis con TTL=30s:
+
+    registrar_oferta_ttl(
+        oferta_id=str(oferta.oferta_id),
+        solicitud_id=str(solicitud.solicitud_id),
+        ttl_segundos=30,
+    )
+
+--------------------------------------------------------------------------------
+2. RF-5.5 - Responder oferta: Validar TTL e Invalidar (asignacion.py)
+--------------------------------------------------------------------------------
+A) Al inicio del endpoint/servicio de respuesta (antes de asignar en MySQL):
+   Verificar si la clave sigue vigente en Redis. Si devuelve `False`, la oferta
+   ya expiro (o fue invalidada) y debe responderse HTTP 410 Gone de inmediato:
+
+    vigente = oferta_sigue_vigente_en_cache(str(oferta_id))
+    if vigente is False:
+        raise HTTPException(status_code=410, detail="La oferta ha expirado")
+
+B) Despues de `db.commit()` al ACEPTAR o RECHAZAR la oferta:
+   Invalidar la clave en Redis para que no pueda volver a usarse:
+
+    invalidar_oferta_en_cache(str(oferta_id))
+
+   Si al aceptar se cancelaron otras ofertas pendientes de la misma solicitud,
+   invalidar tambien cada oferta hermana:
+
+    for hermana in ofertas_hermanas:
+        invalidar_oferta_en_cache(str(hermana.oferta_id))
+
+--------------------------------------------------------------------------------
+3. RF-5.6 - Asignacion unica con Lock Atomico (YA IMPLEMENTADO / referencia)
+--------------------------------------------------------------------------------
+Para evitar que dos conductores acepten la misma solicitud al mismo tiempo:
+
+    if not adquirir_lock_asignacion(str(solicitud_id), ttl_segundos=10):
+        raise HTTPException(status_code=409, detail="Solicitud en proceso de asignacion")
+
+    try:
+        # ... logica de verificacion y commit en MySQL ...
+    finally:
+        liberar_lock_asignacion(str(solicitud_id))
+
+--------------------------------------------------------------------------------
+4. RF-5.7 - Cancelacion previa por el cliente (solicitud.py)
+--------------------------------------------------------------------------------
+Cuando el cliente cancela una solicitud PENDIENTE:
+1) Tomar el mismo lock de asignacion para evitar que un conductor la acepte
+   en el mismo milisegundo en que el cliente la cancela.
+2) Tras `db.commit()`, invalidar en Redis todas las ofertas que estaban
+   pendientes para esa solicitud:
+
+    if not adquirir_lock_asignacion(str(solicitud_id), ttl_segundos=10):
+        raise HTTPException(status_code=409, detail="La solicitud esta siendo procesada")
+
+    try:
+        # ... cambiar estado de solicitud a CANCELADA y ofertas pendientes a cancelada ...
+        db.commit()
+
+        for oferta in ofertas_pendientes_canceladas:
+            invalidar_oferta_en_cache(str(oferta.oferta_id))
+    finally:
+        liberar_lock_asignacion(str(solicitud_id))
+
+--------------------------------------------------------------------------------
+5. RF-5.3 y RF-5.8 - Contador efimero de rondas/reintentos (busqueda.py)
+--------------------------------------------------------------------------------
+Para llevar la cuenta de intentos de busqueda/oferta sin crear columnas extra
+en MySQL, usar una clave efimera en Redis con TTL (ej. 15 minutos = 900s):
+
+    clave_ronda = f"solicitud:ronda:{solicitud_id}"
+    intento_actual = redis_client.incr(clave_ronda)
+    redis_client.expire(clave_ronda, 900)
+
+    if intento_actual > MAX_REINTENTOS:
+        # Cerrar solicitud como 'sin_disponibilidad' y limpiar clave efimera
+        redis_client.delete(clave_ronda)
+
+================================================================================

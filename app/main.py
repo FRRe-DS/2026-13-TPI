@@ -35,6 +35,8 @@ from app.services.notificaciones import (
     procesar_evento,
     reintentar_eventos_pendientes
 )
+# redis
+from app.cache.redis_client import verificar_conexion_redis
 
 logger = logging.getLogger(__name__)
 
@@ -95,12 +97,17 @@ def health_check():
 def readiness_check(db: Session = Depends(obtener_db)):
     try:
         db.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "connected"}
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Base de datos no disponible",
         )
+
+    return {
+        "status": "ready",
+        "database": "connected",
+        "redis": "connected" if verificar_conexion_redis() else "unavailable",
+    }
 
 app.include_router(oferta.router, prefix="/api/v1")
 app.include_router(busqueda.router, prefix="/api/v1")

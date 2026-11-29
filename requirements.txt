@@ -30,6 +30,8 @@ typing-inspection==0.4.4
 typing_extensions==4.16.0
 tzdata==2026.5
 uvicorn==0.54.0
+redis
+
 
 # Autenticacion mediante Keycloak
 PyJWT[crypto]
