@@ -9,6 +9,7 @@ from app.models.solicitud import Solicitud
 from app.schemas.busqueda import RespuestaBusqueda
 from app.services import clientes_m4
 from app.services.clientes_m4 import ErrorIntegracionM4
+from app.observability.metricas import registrar_solicitud_cerrada
 
 # Estados según el contrato del Grupo 4 (snake_case minúscula)
 ESTADO_PENDIENTE = "pendiente"
@@ -43,6 +44,9 @@ def iniciar_busqueda(db: Session, solicitud_id: str) -> RespuestaBusqueda:
     origen_latitud = solicitud.origen_latitud
     origen_longitud = solicitud.origen_longitud
     tipo_vehiculo = solicitud.tipo_vehiculo
+
+    # Identificar si la solicitud es inmediata o proviene de una reserva.
+    origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
 
     # 1) Pasar a 'buscando' una sola vez (acepta 'PENDIENTE' o 'pendiente')
     resultado = db.execute(
@@ -101,6 +105,14 @@ def iniciar_busqueda(db: Session, solicitud_id: str) -> RespuestaBusqueda:
         if agotada.rowcount == 1:
             _registrar(db, solicitud_id, ESTADO_BUSCANDO, ESTADO_SIN_DISPONIBILIDAD)
             db.commit()
+
+            # Métrica DevOps: registrar el cierre exitoso de la solicitud.
+            registrar_solicitud_cerrada(
+                resultado="sin_disponibilidad",
+                origen=origen,
+                tipo_vehiculo=tipo_vehiculo,
+            )
+
             estado_final = ESTADO_SIN_DISPONIBILIDAD
             mensaje = "Búsqueda agotada: no hay conductores disponibles"
         else:

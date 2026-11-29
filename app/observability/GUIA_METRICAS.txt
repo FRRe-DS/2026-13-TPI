@@ -7,6 +7,16 @@ Todas las funciones de metricas deben llamarse INMEDIATAMENTE DESPUES de
 ejecutar `db.commit()`, para asegurar que solo se contabilicen cambios que
 quedaron guardados en MySQL.
 
+ATRIBUTOS DE LAS SOLICITUDES:
+
+Antes de realizar el commit, obtener los siguientes datos:
+
+    origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
+    tipo_vehiculo = solicitud.tipo_vehiculo
+
+El tipo de vehiculo se normaliza a minusculas en metricas.py.
+Para calcular el tiempo de asignacion, utilizar solicitud.fecha_creacion
+
 Importacion necesaria en el router o servicio:
     from app.observability.metricas import (
         registrar_tiempo_asignacion,
@@ -60,8 +70,8 @@ B) Cuando el conductor ACEPTA una oferta y gana la asignacion:
 
     db.commit()
 
-    registrar_tiempo_asignacion(demora_segundos)
-    registrar_solicitud_cerrada("asignada")
+    registrar_tiempo_asignacion(demora_segundos, origen, tipo_vehiculo)
+    registrar_solicitud_cerrada("asignada", origen, tipo_vehiculo)
     registrar_oferta_finalizada("aceptada")
 
     # Si al asignarse se cancelaron otras ofertas pendientes de esa solicitud:
@@ -79,7 +89,7 @@ Nota sobre codigos HTTP en POST /ofertas/{oferta_id}/responder:
 Cuando el cliente cancela su solicitud antes de que sea asignada:
 
     db.commit()
-    registrar_solicitud_cerrada("cancelada")
+    registrar_solicitud_cerrada("cancelada", origen, tipo_vehiculo)
 
     # Si habia ofertas pendientes enviadas para esa solicitud que pasaron a cancelada:
     if cantidad_ofertas_pendientes_canceladas > 0:
@@ -92,6 +102,6 @@ Cuando M4 no devuelve conductores o se agotan las rondas de oferta y la
 solicitud cierra como "sin_disponibilidad":
 
     db.commit()
-    registrar_solicitud_cerrada("sin_disponibilidad")
+    registrar_solicitud_cerrada("sin_disponibilidad", origen, tipo_vehiculo)
 
 ================================================================================
