@@ -13,22 +13,28 @@ from app.models.oferta import Oferta
 from app.models.solicitud import Solicitud
 
 
-def crear_solicitud(client) -> tuple[str, str]:
+def crear_solicitud(concurrencia_db) -> tuple[str, str]:
     cliente_id = str(uuid4())
-    r = client.post("/solicitudes", json={
-        "cliente_id": cliente_id,
-        "origen_latitud": -27.45,
-        "origen_longitud": -58.98,
-        "destino_latitud": -27.47,
-        "destino_longitud": -58.83,
-        "tipo_vehiculo": "AUTO",
-    })
-    assert r.status_code == 201
-    return r.json()["solicitud_id"], cliente_id
+
+    with concurrencia_db() as db:
+        solicitud = Solicitud(
+            cliente_id=cliente_id,
+            origen_latitud=-27.45,
+            origen_longitud=-58.98,
+            destino_latitud=-27.47,
+            destino_longitud=-58.83,
+            tipo_vehiculo="AUTO",
+            estado="buscando",
+        )
+        db.add(solicitud)
+        db.commit()
+        db.refresh(solicitud)
+
+        return solicitud.solicitud_id, cliente_id
 
 
 def crear_oferta(client, solicitud_id: str, expiracion_seg: int = 600) -> dict:
-    r = client.post("/ofertas/", json={
+    r = client.post("/api/v1/ofertas/", json={
         "solicitud_id": solicitud_id,
         "conductor_id": str(uuid4()),
         "tiempo_expiracion_seg": expiracion_seg,
@@ -40,7 +46,7 @@ def crear_oferta(client, solicitud_id: str, expiracion_seg: int = 600) -> dict:
 def responder(client, oferta: dict, respuesta: str):
     """Llama al nuevo endpoint RF-5.5 con la firma que espera M3."""
     return client.post(
-        f"/ofertas/{oferta['oferta_id']}/responder",
+        f"/api/v1/ofertas/{oferta['oferta_id']}/responder",
         json={
             "solicitud_id": oferta["solicitud_id"],
             "oferta_id": oferta["oferta_id"],
@@ -52,7 +58,7 @@ def responder(client, oferta: dict, respuesta: str):
 
 def test_asignacion_unica_con_aceptaciones_concurrentes(concurrencia_db):
     with TestClient(app) as client:
-        solicitud_id, _ = crear_solicitud(client)
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
         ofertas = [crear_oferta(client, solicitud_id) for _ in range(10)]
 
     def aceptar(oferta):
@@ -89,7 +95,7 @@ def test_asignacion_unica_con_aceptaciones_concurrentes(concurrencia_db):
 
 def test_segunda_aceptacion_secuencial_da_409(concurrencia_db):
     with TestClient(app) as client:
-        solicitud_id, _ = crear_solicitud(client)
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
         o1 = crear_oferta(client, solicitud_id)
         o2 = crear_oferta(client, solicitud_id)
 
@@ -104,12 +110,14 @@ def test_oferta_inexistente_da_404(concurrencia_db):
         "conductor_id": str(uuid4()),
     }
     with TestClient(app) as client:
-        assert responder(client, oferta_falsa, "aceptado").status_code == 404
+        r = responder(client, oferta_falsa, "aceptado")
+        assert r.status_code == 404
+        assert r.json()["codigo"] == "oferta_no_encontrada"
 
 
 def test_cliente_ajeno_da_403_y_no_asigna(concurrencia_db):
     with TestClient(app) as client:
-        solicitud_id, _ = crear_solicitud(client)
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
         oferta = crear_oferta(client, solicitud_id)
 
         # Usar conductor_id distinto al de la oferta → 403
@@ -123,20 +131,20 @@ def test_cliente_ajeno_da_403_y_no_asigna(concurrencia_db):
 
 def test_oferta_expirada_da_410_y_no_asigna_la_solicitud(concurrencia_db):
     with TestClient(app) as client:
-        solicitud_id, _ = crear_solicitud(client)
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
         oferta = crear_oferta(client, solicitud_id, expiracion_seg=-5)
 
         assert responder(client, oferta, "aceptado").status_code == 410
 
     with concurrencia_db() as db:
         solicitud = db.get(Solicitud, solicitud_id)
-        assert solicitud.estado == "pendiente"
+        assert solicitud.estado == "buscando"
         assert solicitud.conductor_id is None
 
 
 def test_rechazar_deja_la_solicitud_activa_y_permite_otra_oferta(concurrencia_db):
     with TestClient(app) as client:
-        solicitud_id, _ = crear_solicitud(client)
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
         o1 = crear_oferta(client, solicitud_id)
         o2 = crear_oferta(client, solicitud_id)
 
