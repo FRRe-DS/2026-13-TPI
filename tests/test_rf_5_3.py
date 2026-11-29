@@ -175,7 +175,10 @@ RESPUESTA_M4_OK = {
 
 
 def _cliente_http(manejador):
-    return httpx.Client(transport=httpx.MockTransport(manejador), base_url="http://m4")
+    return httpx.Client(
+        transport=httpx.MockTransport(manejador),
+        base_url="http://m4"
+    )
 
 
 def test_cliente_consulta_la_ruta_correcta_y_no_manda_destino():
@@ -277,3 +280,65 @@ def test_cliente_respuesta_con_formato_invalido_es_un_error():
             cliente=_cliente_http(lambda request: httpx.Response(200, json={"hola": 1})),
             espera_seg=0,
         )
+
+
+# ── Métricas DevOps - RF 5.3 ────────────────────────────────────────────────
+
+@pytest.mark.parametrize(
+    "escenario, estado_http, cantidad_esperada",
+    [
+        ("sin_conductores", 200, 1),
+        ("con_conductores", 200, 0),
+        ("error_m4", 503, 0),
+    ],
+)
+def test_metrica_solicitud_cerrada(
+    db_pruebas, monkeypatch, escenario, estado_http, cantidad_esperada
+):
+    llamadas = []
+
+    # Simular el registro de la métrica DevOps para verificar sus invocaciones.
+    def registrar_metrica(resultado, origen, tipo_vehiculo):
+        llamadas.append((resultado, origen, tipo_vehiculo))
+
+    monkeypatch.setattr(
+        "app.services.busqueda.registrar_solicitud_cerrada",
+        registrar_metrica,
+    )
+
+    # Simular los posibles resultados de la consulta a M4.
+    def m4_simulado(*args, **kwargs):
+        if escenario == "error_m4":
+            raise ErrorIntegracionM4("M4 no disponible")
+
+        if escenario == "sin_conductores":
+            return _respuesta_m4([], radio=9.5)
+
+        return _respuesta_m4([_candidato(CONDUCTOR_A, 0.5)])
+
+    monkeypatch.setattr(
+        clientes_m4, "buscar_candidatos", m4_simulado
+    )
+
+    solicitud_id = _crear_solicitud(db_pruebas)
+
+    respuesta = client.post(
+        f"/api/v1/solicitudes/{solicitud_id}/busqueda"
+    )
+
+    assert respuesta.status_code == estado_http
+    assert len(llamadas) == cantidad_esperada
+
+    # Verificar los atributos de la métrica cuando se agota la búsqueda.
+    if escenario == "sin_conductores":
+        assert llamadas == [
+            ("sin_disponibilidad", "inmediata", "AUTO")
+        ]
+
+        # Una segunda búsqueda no debe duplicar la métrica.
+        segunda = client.post(
+            f"/api/v1/solicitudes/{solicitud_id}/busqueda"
+        )
+
+        assert segunda.status_code == 409
+        assert len(llamadas) == 1

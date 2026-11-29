@@ -28,19 +28,49 @@ ofertas_finalizadas_counter = _meter.create_counter(
 )
 
 
-def registrar_tiempo_asignacion(segundos: float) -> None:
-    """Registra en segundos cuánto demoró asignarse una solicitud (RF-5.1 -> RF-5.6)."""
+def registrar_tiempo_asignacion(
+    segundos: float,
+    origen: str,
+    tipo_vehiculo: str,
+) -> None:
+    """
+    Registra el tiempo transcurrido desde la creación
+    de la solicitud hasta su asignación.
+
+    Origen: 'inmediata' o 'reserva'.
+    Tipo de vehículo: 'auto' o 'moto'.
+    """
     if segundos >= 0:
-        tiempo_asignacion_hist.record(segundos, {"m5.impl": "G13"})
+        tiempo_asignacion_hist.record(
+            segundos,
+            {
+                "m5.impl": "G13",
+                "origen": origen,
+                "tipo_vehiculo": tipo_vehiculo.lower(),
+            },
+        )
 
-
-def registrar_solicitud_cerrada(estado: str) -> None:
+def registrar_solicitud_cerrada(
+    resultado: str,
+    origen: str,
+    tipo_vehiculo: str,
+) -> None:
     """
     Registra el cierre de una solicitud.
-    Valores válidos para `estado`: 'asignada', 'sin_disponibilidad', 'cancelada'.
-    """
-    solicitudes_cerradas_counter.add(1, {"estado": estado, "m5.impl": "G13"})
 
+    Resultado: 'asignada', 'sin_disponibilidad' o 'cancelada'.
+    Origen: 'inmediata' o 'reserva'.
+    Tipo de vehículo: 'auto' o 'moto'.
+    """
+    solicitudes_cerradas_counter.add(
+        1,
+        {
+            "m5.impl": "G13",
+            "resultado": resultado,
+            "origen": origen,
+            "tipo_vehiculo": tipo_vehiculo.lower(),
+        },
+    )
 
 def registrar_oferta_finalizada(resultado: str, cantidad: int = 1) -> None:
     """
