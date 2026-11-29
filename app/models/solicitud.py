@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -48,6 +49,7 @@ class Solicitud(Base):
     cliente_email: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )
+
     origen_latitud: Mapped[float] = mapped_column(Float)
     origen_longitud: Mapped[float] = mapped_column(Float)
 
@@ -56,8 +58,9 @@ class Solicitud(Base):
 
     tipo_vehiculo: Mapped[str] = mapped_column(String(20))
 
+    # Estados: pendiente | buscando | asignada | cancelada | sin_disponibilidad
     estado: Mapped[str] = mapped_column(
-        String(30), default="PENDIENTE"
+        String(30), default="pendiente"
     )
 
     fecha_creacion: Mapped[datetime] = mapped_column(

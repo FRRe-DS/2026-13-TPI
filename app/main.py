@@ -9,9 +9,10 @@ from uuid import UUID
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,
-    Header, Response, BackgroundTasks
+    Header, Response, BackgroundTasks, Request
 )
 from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import http_exception_handler
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import text
@@ -70,6 +71,19 @@ app = FastAPI(
     lifespan=lifespan
 )
 FastAPIInstrumentor.instrument_app(app)
+
+# RF-5.5: devuelve los errores del contrato directamente como Problem Details.
+@app.exception_handler(HTTPException)
+async def problema_handler(request: Request, exc: HTTPException):
+    if isinstance(exc.detail, dict) and str(exc.detail.get("type", "")).startswith("urn:m5:problema:"):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.detail,
+            headers=exc.headers,
+            media_type="application/problem+json",
+        )
+    return await http_exception_handler(request, exc)
+
 
 
 @app.get("/health", tags=["Salud"])
@@ -265,7 +279,8 @@ def crear_solicitud(
             origen_longitud=solicitud.origen_longitud,
             destino_latitud=solicitud.destino_latitud,
             destino_longitud=solicitud.destino_longitud,
-            tipo_vehiculo=solicitud.tipo_vehiculo
+            tipo_vehiculo=solicitud.tipo_vehiculo,
+            estado="pendiente",
         )
 
         db.add(nueva_solicitud)
@@ -384,7 +399,7 @@ def crear_solicitud_desde_reserva(
         destino_latitud=datos.destino_latitud,
         destino_longitud=datos.destino_longitud,
         tipo_vehiculo=datos.tipo_vehiculo,
-        estado="PENDIENTE"
+        estado="pendiente",
     )
 
     db.add(nueva_solicitud)
@@ -423,13 +438,13 @@ def cancelar_solicitud_previa(
             detail="No tiene permisos para cancelar una solicitud que no le pertenece."
         )
 
-    if solicitud.estado != "PENDIENTE":
+    if solicitud.estado.lower() not in ("pendiente", "buscando"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"No se puede cancelar la solicitud porque su estado actual es '{solicitud.estado}'."
         )
 
-    solicitud.estado = "CANCELADA"
+    solicitud.estado = "cancelada"
     db.commit()
     db.refresh(solicitud)
 
