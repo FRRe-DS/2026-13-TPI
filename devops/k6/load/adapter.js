@@ -13,18 +13,21 @@ export function create(build, fixture, payload, key) {
 export function offers(build, id) {
   return build('GET', `${root}/${id}/ofertas`, `${root}/{id}/ofertas`, [200]);
 }
-export function accept(build, offer, fixture) {
-  const name = '/api/v1/ofertas/{id}/respuesta';
-  return build('PATCH', name.replace('{id}', offer.oferta_id), name, [200], null,
-    { cliente_id: fixture.clientId, accion: 'ACEPTAR' });
+// RF-5.5 (PR #12, 1e888d6): M3 forwards the driver's answer with this body.
+export function accept(build, offer) {
+  const name = '/api/v1/ofertas/{id}/responder';
+  return build('POST', name.replace('{id}', offer.oferta_id), name, [200], null, {
+    solicitud_id: offer.solicitud_id, oferta_id: offer.oferta_id,
+    conductor_id: offer.conductor_id, respuesta: 'aceptado',
+  });
 }
-export function accepted(res, offer, id) {
-  return campo(res, 'id_oferta') === offer.oferta_id && campo(res, 'id_solicitud') === id &&
-    campo(res, 'estado_oferta') === 'ACEPTADA' && campo(res, 'estado_solicitud') === 'ACEPTADA' &&
-    Boolean(campo(res, 'mensaje'));
+// A new acceptance answers {repetida: false}; a repeated one would mean the flow was not new.
+// campo() in this repo's lib returns strings.
+export function accepted(res) {
+  return campo(res, 'repetida') === 'false';
 }
 // This revision exposes only persisted offers, not the parent request. Neither
-// the PATCH echo nor the accepted offer proves that the parent row was assigned.
+// the acceptance answer nor the accepted offer proves that the parent row was assigned.
 export const readback = offers;
 export function observed(res, id) {
   const winners = (lista(res) || []).filter((o) => o && o.solicitud_id === id && o.estado === 'aceptada');
