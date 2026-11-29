@@ -7,3 +7,10 @@ __pycache__/
 
 # Variables de entorno y credenciales
 .env
+
+# Artefactos locales de k6 para M5 (mantenga los directorios de ejecución fuera del repositorio)
+/m5-g13-*.json
+/fixtures.json
+/summary.json
+/timeline.json
+/reviewed-smoke.json
