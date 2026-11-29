@@ -599,4 +599,36 @@ Stack tecnológico:
 | Dificultad o bloqueo | Retención de 14 días: hay que guardar las capturas ya. Métricas de negocio pendientes de los grupos |
 | Siguiente acción | Captura de una traza de la asignación única (commit y rollback) para la demostración de diagnóstico; subir la corrección del aviso |
 
+### 28/11/2026 - Métricas de negocio en G04
+
+- G04 aceptó la propuesta de que el equipo DevOps armara el módulo de métricas de negocio y también
+  las llamadas en su código (acuerdo en el grupo de WhatsApp, 28/11).
+- Se agregó `src/comun/metricas.js` con las cuatro métricas del contrato (solicitudes creadas,
+  solicitudes cerradas por resultado, tiempo hasta la asignación y ofertas finalizadas por
+  resultado), y una llamada en cada punto del flujo donde el cambio ya quedó confirmado en la base:
+  creación inmediata y desde reserva, aceptación, rechazo, vencimiento, búsqueda agotada y
+  cancelación. Las repeticiones por idempotencia no se cuentan, y una falla de las métricas nunca
+  corta el flujo.
+- Las cancelaciones de un viaje ya asignado que informa M6 no se cuentan como solicitud cerrada,
+  porque esa solicitud ya se contó como asignada.
+- Se fijaron en el contrato los límites del histograma del tiempo hasta la asignación (de 0,1 s a
+  10 min). Los valores por defecto de OpenTelemetry agrupan en un solo tramo todo lo que tarda menos de
+  5 s y vuelven impreciso el p95. G04 ya los usa; G13 debería usar los mismos.
+- Verificación con el E2E contra `otel-lgtm`: una vuelta produjo exactamente lo esperado. 3
+  solicitudes creadas (2 AUTO y 1 MOTO); 1 asignada, 1 sin disponibilidad y 1 cancelada; 1 oferta
+  aceptada y 3 canceladas; 1 medición del tiempo hasta la asignación (0,68 s). La creación repetida
+  con la misma `Idempotency-Key` no se contó. E2E 35/35 y tests unitarios 207/207.
+
+| Campo | Detalle |
+|---|---|
+| Responsable/s | Fidanza, Felipe · Jerez, Fabricio E. · Urturi, Renzo O. |
+| Módulo | M5 (G04) |
+| Objetivo | Las tres métricas propias del módulo en G04 |
+| Decisiones/acuerdos | DevOps implementa las métricas de negocio de G04 con su acuerdo. No se cuentan las cancelaciones posteriores a la asignación. Límites de histograma comunes a G04 y G13 |
+| Repositorio/issue/PR | G04, branch `devops/metricas` (PR a abrir) |
+| Evidencia | Valores de las métricas en `otel-lgtm` después de una vuelta del E2E (tabla arriba). E2E 35/35, tests 207/207 |
+| Resultado | G04 registra las tres métricas propias del módulo: el tablero de negocio tiene datos de G04 |
+| Dificultad o bloqueo | El E2E no ejercita rechazos ni vencimientos de ofertas |
+| Siguiente acción | Mergear el PR, volver a correr el workflow de telemetría y pasarle a G13 los ajustes de sus métricas |
+
 ## Carga y cierre
