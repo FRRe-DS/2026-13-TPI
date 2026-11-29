@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -49,7 +48,7 @@ def test_emitir_lote_y_listar_ofertas_solicitud(db_pruebas):
 
     assert len(lote.ofertas) == 2
 
-    respuesta = client.get(f"/solicitudes/{solicitud.solicitud_id}/ofertas")
+    respuesta = client.get(f"/api/v1/solicitudes/{solicitud.solicitud_id}/ofertas")
     assert respuesta.status_code == 200
     datos = respuesta.json()
     assert len(datos) == 2
@@ -86,7 +85,7 @@ def test_oferta_expira_automaticamente_al_consultar(db_pruebas):
     db_pruebas.add(oferta_expirada)
     db_pruebas.commit()
 
-    respuesta = client.get(f"/conductores/{conductor_id}/ofertas?estado=vencida")
+    respuesta = client.get(f"/api/v1/conductores/{conductor_id}/ofertas?estado=vencida")
     assert respuesta.status_code == 200
     datos = respuesta.json()
     assert len(datos) == 1
@@ -95,79 +94,67 @@ def test_oferta_expira_automaticamente_al_consultar(db_pruebas):
 
 # ── RF 5.7 - Cancelación previa ────────────────────────────────────────────
 
+def _crear_solicitud_para_cancelar(db_pruebas, tipo_vehiculo="AUTO", estado="pendiente"):
+    solicitud = Solicitud(
+        cliente_id=CLIENTE_ID,
+        origen_latitud=-27.4512,
+        origen_longitud=-58.9866,
+        destino_latitud=-27.4601,
+        destino_longitud=-58.9735,
+        tipo_vehiculo=tipo_vehiculo,
+        estado=estado,
+    )
+    db_pruebas.add(solicitud)
+    db_pruebas.commit()
+    db_pruebas.refresh(solicitud)
+    return solicitud.solicitud_id
+
+
 def test_cancelacion_previa_exitosa(db_pruebas):
-    datos = {
-        "cliente_id": CLIENTE_ID,
-        "origen_latitud": -27.4512,
-        "origen_longitud": -58.9866,
-        "destino_latitud": -27.4601,
-        "destino_longitud": -58.9735,
-        "tipo_vehiculo": "AUTO",
-    }
-    res_crear = client.post("/solicitudes", json=datos)
-    assert res_crear.status_code == 201
-    solicitud_id = res_crear.json()["solicitud_id"]
+    solicitud_id = _crear_solicitud_para_cancelar(db_pruebas)
 
     res_cancelar = client.post(
-        f"/solicitudes/{solicitud_id}/cancelar",
+        f"/api/v1/solicitudes/{solicitud_id}/cancelar",
         json={"cliente_id": CLIENTE_ID},
     )
     assert res_cancelar.status_code == 200
 
     resultado = res_cancelar.json()
     assert resultado["solicitud_id"] == solicitud_id
-    assert resultado["estado"] == "CANCELADA"
+    assert resultado["estado"] == "cancelada"
 
     solicitud_guardada = db_pruebas.get(Solicitud, solicitud_id)
     assert solicitud_guardada is not None
-    assert solicitud_guardada.estado == "CANCELADA"
+    assert solicitud_guardada.estado == "cancelada"
 
 
 def test_cancelacion_solicitud_no_existente():
     id_inexistente = "550e8400-e29b-41d4-a716-446655440999"
-    respuesta = client.post(f"/solicitudes/{id_inexistente}/cancelar")
+    respuesta = client.post(f"/api/v1/solicitudes/{id_inexistente}/cancelar")
     assert respuesta.status_code == 404
 
 
-def test_cancelacion_cliente_no_propietario():
-    datos = {
-        "cliente_id": CLIENTE_ID,
-        "origen_latitud": -27.4512,
-        "origen_longitud": -58.9866,
-        "destino_latitud": -27.4601,
-        "destino_longitud": -58.9735,
-        "tipo_vehiculo": "AUTO",
-    }
-    res_crear = client.post("/solicitudes", json=datos)
-    assert res_crear.status_code == 201
-    solicitud_id = res_crear.json()["solicitud_id"]
+def test_cancelacion_cliente_no_propietario(db_pruebas):
+    solicitud_id = _crear_solicitud_para_cancelar(db_pruebas)
 
     respuesta = client.post(
-        f"/solicitudes/{solicitud_id}/cancelar",
+        f"/api/v1/solicitudes/{solicitud_id}/cancelar",
         json={"cliente_id": OTRO_CLIENTE_ID},
     )
     assert respuesta.status_code == 403
 
 
-def test_cancelacion_solicitud_ya_cancelada():
-    datos = {
-        "cliente_id": CLIENTE_ID,
-        "origen_latitud": -27.4512,
-        "origen_longitud": -58.9866,
-        "destino_latitud": -27.4601,
-        "destino_longitud": -58.9735,
-        "tipo_vehiculo": "MOTO",
-    }
-    res_crear = client.post("/solicitudes", json=datos)
-    solicitud_id = res_crear.json()["solicitud_id"]
+def test_cancelacion_solicitud_ya_cancelada(db_pruebas):
+    solicitud_id = _crear_solicitud_para_cancelar(db_pruebas, tipo_vehiculo="MOTO")
 
-    client.post(
-        f"/solicitudes/{solicitud_id}/cancelar",
+    primera = client.post(
+        f"/api/v1/solicitudes/{solicitud_id}/cancelar",
         json={"cliente_id": CLIENTE_ID},
     )
+    assert primera.status_code == 200
 
     respuesta = client.post(
-        f"/solicitudes/{solicitud_id}/cancelar",
+        f"/api/v1/solicitudes/{solicitud_id}/cancelar",
         json={"cliente_id": CLIENTE_ID},
     )
     assert respuesta.status_code == 409
