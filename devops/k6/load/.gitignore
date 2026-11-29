@@ -1,0 +1,7 @@
+/m5-[gG]13-*.json
+/fixtures.json
+/summary.json
+/timeline.json
+/reviewed-smoke.json
+/evidence/
+/wiremock/
