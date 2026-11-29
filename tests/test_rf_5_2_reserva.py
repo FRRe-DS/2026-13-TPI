@@ -58,7 +58,7 @@ def test_crear_solicitud_desde_reserva_exitosa(db_pruebas):
         "tipo_vehiculo": "AUTO"
     }
 
-    respuesta = client.post("/solicitudes/desde-reserva", json=datos)
+    respuesta = client.post("/api/v1/solicitudes/desde-reserva", json=datos)
     assert respuesta.status_code == 201
 
     resultado = respuesta.json()
@@ -90,12 +90,12 @@ def test_evitar_solicitudes_duplicadas_misma_reserva(db_pruebas):
     }
 
     # Primer intento
-    res1 = client.post("/solicitudes/desde-reserva", json=datos)
+    res1 = client.post("/api/v1/solicitudes/desde-reserva", json=datos)
     assert res1.status_code == 201
     solicitud_id_1 = res1.json()["solicitud_id"]
 
     # Reintento (Idempotencia)
-    res2 = client.post("/solicitudes/desde-reserva", json=datos)
+    res2 = client.post("/api/v1/solicitudes/desde-reserva", json=datos)
     assert res2.status_code == 200
     solicitud_id_2 = res2.json()["solicitud_id"]
 
@@ -117,5 +117,5 @@ def test_rechazar_reserva_tipo_vehiculo_invalido():
         "destino_longitud": -58.9735,
         "tipo_vehiculo": "TRACTOR"
     }
-    respuesta = client.post("/solicitudes/desde-reserva", json=datos)
+    respuesta = client.post("/api/v1/solicitudes/desde-reserva", json=datos)
     assert respuesta.status_code == 422
