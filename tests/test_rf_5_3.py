@@ -25,6 +25,25 @@ SOLICITUD_INEXISTENTE = "99999999-9999-9999-9999-999999999999"
 def usar_db_de_pruebas(db_pruebas):
     yield
 
+@pytest.fixture(autouse=True)
+def simular_integraciones_despacho(monkeypatch):
+    # Simular la autenticación de M5 ante Keycloak.
+    monkeypatch.setattr(
+        "app.services.despacho.obtener_token_servicio",
+        lambda: "token-servicio-prueba",
+    )
+
+    # Simular la reserva exitosa de conductores en M4.
+    monkeypatch.setattr(
+        "app.services.clientes_m4.reservar_conductor",
+        lambda *args, **kwargs: None,
+    )
+
+    # Simular la recepción exitosa del lote en M3.
+    monkeypatch.setattr(
+        "app.services.clientes_m3.enviar_lote_ofertas",
+        lambda *args, **kwargs: None,
+    )
 
 def _candidato(conductor_id, distancia_km, tipo="AUTO"):
     return {
@@ -342,3 +361,74 @@ def test_metrica_solicitud_cerrada(
 
         assert segunda.status_code == 409
         assert len(llamadas) == 1
+
+def test_busqueda_reserva_y_envia_ofertas(db_pruebas, monkeypatch):
+    reservados = []
+    lotes_enviados = []
+
+    # Simular candidatos devueltos por M4.
+    monkeypatch.setattr(
+        clientes_m4,
+        "buscar_candidatos",
+        lambda *args, **kwargs: _respuesta_m4([
+            _candidato(CONDUCTOR_B, 2.0),
+            _candidato(CONDUCTOR_A, 0.5),
+        ]),
+    )
+
+    # Registrar los conductores reservados.
+    def reservar(conductor_id, solicitud_id):
+        reservados.append(conductor_id)
+
+    monkeypatch.setattr(
+        clientes_m4,
+        "reservar_conductor",
+        reservar,
+    )
+
+    # Capturar el lote enviado a M3.
+    def enviar(lote, token_servicio):
+        lotes_enviados.append(lote)
+
+    monkeypatch.setattr(
+        "app.services.clientes_m3.enviar_lote_ofertas",
+        enviar,
+    )
+
+    solicitud_id = _crear_solicitud(db_pruebas)
+
+    respuesta = client.post(
+        f"/api/v1/solicitudes/{solicitud_id}/busqueda"
+    )
+
+    assert respuesta.status_code == 200
+
+    # Verificar que se reservaron en orden de cercanía.
+    assert reservados == [CONDUCTOR_A, CONDUCTOR_B]
+
+    # Verificar que se envió un único lote a M3.
+    assert len(lotes_enviados) == 1
+
+    lote = lotes_enviados[0]
+
+    assert str(lote.solicitud_id) == str(solicitud_id)
+    assert len(lote.ofertas) == 2
+
+    assert [
+        str(oferta.conductor_id)
+        for oferta in lote.ofertas
+    ] == reservados
+
+    # Verificar que las ofertas quedaron persistidas.
+    from app.models.oferta import Oferta
+
+    ofertas = db_pruebas.query(Oferta).filter(
+        Oferta.solicitud_id == str(solicitud_id)
+    ).all()
+
+    assert len(ofertas) == 2
+    assert all(oferta.estado == "pendiente" for oferta in ofertas)
+
+    assert {str(o.oferta_id) for o in ofertas} == {
+        str(o.oferta_id) for o in lote.ofertas
+    }

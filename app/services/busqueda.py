@@ -10,6 +10,8 @@ from app.schemas.busqueda import RespuestaBusqueda
 from app.services import clientes_m4
 from app.services.clientes_m4 import ErrorIntegracionM4
 from app.observability.metricas import registrar_solicitud_cerrada
+from app.services.despacho import despachar_ofertas
+from app.services.clientes_m3 import ErrorIntegracionM3
 
 # Estados según el contrato del Grupo 4 (snake_case minúscula)
 ESTADO_PENDIENTE = "pendiente"
@@ -89,6 +91,35 @@ def iniciar_busqueda(db: Session, solicitud_id: str) -> RespuestaBusqueda:
         vistos.add(candidato.conductor_id)
         candidatos.append(candidato)
 
+        # Reservar conductores y enviar las ofertas a M3.
+    if candidatos:
+        try:
+            cantidad_ofertas = despachar_ofertas(
+                db,
+                solicitud,
+                candidatos,
+            )
+
+            if cantidad_ofertas == 0:
+                candidatos = []
+
+        except (ErrorIntegracionM4, ErrorIntegracionM3, HTTPException) as error:
+            db.rollback()
+
+            _registrar(
+                db,
+                solicitud_id,
+                ESTADO_BUSCANDO,
+                EVENTO_ERROR_INTEGRACION,
+            )
+
+            db.commit()
+
+            raise HTTPException(
+                status_code=503,
+                detail=f"Error de integración durante el despacho: {error}",
+            ) from error
+        
     # 4) Sin candidatos: la búsqueda se agotó
     estado_final = ESTADO_BUSCANDO
     mensaje = "Búsqueda realizada: candidatos encontrados"

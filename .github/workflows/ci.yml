@@ -125,6 +125,7 @@ jobs:
       KEYCLOAK_CLIENT_ID: grupo-13
       KEYCLOAK_CLIENT_SECRET: descartable-ci # el mock no lo valida
       M2_URL: http://127.0.0.1:8089
+      M3_URL: http://127.0.0.1:8089
       M4_URL: http://127.0.0.1:8089      # estimación de ruta (RF-5.1)
       M4_BASE_URL: http://127.0.0.1:8089 # búsqueda de candidatos (RF-5.3)
       M4_TIMEOUT_SEG: "2"

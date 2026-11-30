@@ -57,6 +57,7 @@ services:
 
       # Integraciones externas
       M2_URL: ${M2_URL:-}
+      M3_URL: ${M3_URL:-}
       M4_URL: ${M4_URL:-}
       M7_URL: ${M7_URL:-}
       M8_URL: ${M8_URL:-}
