@@ -18,7 +18,10 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from app.observability.metricas import registrar_solicitud_creada
+from app.observability.metricas import (
+    registrar_solicitud_creada,
+    registrar_solicitud_cerrada,
+)
 
 from app.database import obtener_db, SessionLocal
 from app.models.solicitud import Solicitud
@@ -411,6 +414,13 @@ def crear_solicitud_desde_reserva(
 
     db.add(nueva_solicitud)
     db.commit()
+
+    # Métrica DevOps: contabilizar nuevas solicitudes desde reservas.
+    registrar_solicitud_creada(
+        origen="reserva",
+        tipo_vehiculo=datos.tipo_vehiculo,
+    )
+
     db.refresh(nueva_solicitud)
 
     return {
@@ -451,8 +461,19 @@ def cancelar_solicitud_previa(
             detail=f"No se puede cancelar la solicitud porque su estado actual es '{solicitud.estado}'."
         )
 
+    origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
+    tipo_vehiculo = solicitud.tipo_vehiculo
+
     solicitud.estado = "cancelada"
     db.commit()
+
+    # Métrica DevOps: registrar el cierre de la solicitud por cancelación.
+    registrar_solicitud_cerrada(
+        resultado="cancelada",
+        origen=origen,
+        tipo_vehiculo=tipo_vehiculo,
+    )
+
     db.refresh(solicitud)
 
     return {
