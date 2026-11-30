@@ -1,0 +1,19 @@
+k6_exit: 0
+inicio_utc: 2026-11-30T16:46:40Z
+fin_utc: 2026-11-30T16:53:46Z
+foto_utc: 2026-11-30T16:54:48Z
+-- Solicitud por estado
+pendiente	31
+asignada	115
+buscando	33
+-- Oferta por estado
+cancelada	115
+aceptada	115
+pendiente	12
+vencida	38
+-- Solicitudes con más de un conductor asignado (RNF-08)
+0
+-- Logs de la app por nivel
+    499 ERROR
+   1983 INFO
+      2 WARNING

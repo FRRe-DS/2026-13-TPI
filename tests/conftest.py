@@ -8,6 +8,8 @@ from app.main import app
 from app.models.solicitud import Base
 from app.auth import validar_token, validar_cliente, validar_conductor
 
+from redis.exceptions import RedisError
+
 # Base de datos SQLite en memoria para tests aislados
 SQLITE_DATABASE_URL = "sqlite:///:memory:"
 
@@ -81,3 +83,17 @@ def concurrencia_db(tmp_path):
     finally:
         app.dependency_overrides.pop(obtener_db, None)
         engine.dispose()
+
+@pytest.fixture(autouse=True)
+def redis_no_disponible(request, monkeypatch):
+    """Simula Redis caído, salvo en los tests que prueban Redis real (test_redis_*)."""
+    if request.node.name.startswith("test_redis_"):
+        return
+
+    class _RedisCaido:
+        def __getattr__(self, _nombre):
+            def _falla(*args, **kwargs):
+                raise RedisError("Redis no disponible en tests")
+            return _falla
+
+    monkeypatch.setattr("app.cache.redis_client.redis_client", _RedisCaido())

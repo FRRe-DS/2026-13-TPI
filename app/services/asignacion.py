@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.despacho import HistorialDespacho
@@ -15,9 +15,17 @@ from app.observability.metricas import (
     registrar_tiempo_asignacion,
 )
 
+
 from app.services.trazabilidad import (
     registrar_evento_aceptacion,
     registrar_evento_rechazo,
+
+)
+from app.cache.redis_client import (
+    adquirir_lock_asignacion,
+    invalidar_oferta_en_cache,
+    liberar_lock_asignacion,
+    oferta_sigue_vigente_en_cache,
 )
 
 # Estados de solicitud en los que se puede responder una oferta
@@ -30,6 +38,17 @@ def _aware(dt: datetime) -> datetime:
         return dt.replace(tzinfo=timezone.utc)
     return dt
 
+def _error_ya_asignada() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "type": "urn:m5:problema:solicitud-no-disponible",
+            "title": "Solicitud no disponible",
+            "status": 409,
+            "codigo": "solicitud_no_disponible",
+            "motivo": "ya_asignada",
+        },
+    )
 
 def procesar_respuesta_oferta(
     db: Session,
@@ -113,7 +132,11 @@ def procesar_respuesta_oferta(
         )
 
     # ── 6. Vigencia de la oferta (410) ──────────────────────────────────────
-    if oferta.estado != "pendiente" or _aware(oferta.vence_en) <= ahora:
+    if (
+        oferta.estado != "pendiente"
+        or _aware(oferta.vence_en) <= ahora
+        or oferta_sigue_vigente_en_cache(str(oferta.oferta_id)) is False
+    ):
         raise HTTPException(
             status_code=410,
             detail={
@@ -129,7 +152,6 @@ def procesar_respuesta_oferta(
         return _aceptar(db, oferta, solicitud, ahora)
     return _rechazar(db, oferta, solicitud, ahora)
 
-
 def _aceptar(
     db: Session,
     oferta: Oferta,
@@ -137,82 +159,105 @@ def _aceptar(
     ahora: datetime,
 ) -> ResultadoRespuestaOferta:
     """Asigna el conductor de forma atómica. Solo una transacción concurrente puede ganar."""
+    # Se leen antes del commit: el commit expira los atributos de los objetos
+    solicitud_id = str(solicitud.solicitud_id)
+    oferta_id = str(oferta.oferta_id)
     origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
     tipo_vehiculo = solicitud.tipo_vehiculo
     demora_segundos = (ahora - _aware(solicitud.fecha_creacion)).total_seconds()
-    r_sol = db.execute(
-        update(Solicitud)
-        .where(
-            Solicitud.solicitud_id == solicitud.solicitud_id,
-            Solicitud.estado.in_(list(_ESTADOS_ACTIVOS)),
-            Solicitud.conductor_id.is_(None),
+
+    # RF-5.6: candado en Redis. Si otro conductor está asignando, no esperamos.
+    if not adquirir_lock_asignacion(solicitud_id, ttl_segundos=10):
+        raise _error_ya_asignada()
+
+    try:
+        r_sol = db.execute(
+            update(Solicitud)
+            .where(
+                Solicitud.solicitud_id == solicitud_id,
+                Solicitud.estado.in_(list(_ESTADOS_ACTIVOS)),
+                Solicitud.conductor_id.is_(None),
+            )
+            .values(conductor_id=oferta.conductor_id, estado="asignada", fecha_asignacion=ahora)
+            .execution_options(synchronize_session=False)
         )
-        .values(conductor_id=oferta.conductor_id, estado="asignada", fecha_asignacion=ahora)
-        .execution_options(synchronize_session=False)
-    )
-    if r_sol.rowcount != 1:
-        db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "type": "urn:m5:problema:solicitud-no-disponible",
-                "title": "Solicitud no disponible",
-                "status": 409,
-                "codigo": "solicitud_no_disponible",
-                "motivo": "ya_asignada",
-            },
+        if r_sol.rowcount != 1:
+            db.rollback()
+            raise _error_ya_asignada()
+
+        r_oferta = db.execute(
+            update(Oferta)
+            .where(
+                Oferta.oferta_id == oferta_id,
+                Oferta.estado == "pendiente",
+                Oferta.vence_en > ahora,
+            )
+            .values(estado="aceptada", respondida_en=ahora)
+            .execution_options(synchronize_session=False)
         )
 
-    r_oferta = db.execute(
-        update(Oferta)
-        .where(
-            Oferta.oferta_id == oferta.oferta_id,
-            Oferta.estado == "pendiente",
-            Oferta.vence_en > ahora,
-        )
-        .values(estado="aceptada", respondida_en=ahora)
-        .execution_options(synchronize_session=False)
-    )
-    if r_oferta.rowcount != 1:
-        db.rollback()
-        raise HTTPException(
-            status_code=410,
-            detail={
-                "type": "urn:m5:problema:oferta-no-vigente",
-                "title": "Oferta no vigente",
-                "status": 410,
-                "codigo": "oferta_no_vigente",
-            },
-        )
-    r_hermanas = db.execute(
-    update(Oferta)
-    .where(
-        Oferta.solicitud_id == solicitud.solicitud_id,
-        Oferta.oferta_id != oferta.oferta_id,
-        Oferta.estado == "pendiente",
-    )
-    .values(estado="cancelada", respondida_en=ahora)
-    .execution_options(synchronize_session=False)
-    )
-    hermanas_canceladas = r_hermanas.rowcount
-    db.add(HistorialDespacho(
-        id_solicitud=solicitud.solicitud_id,
-        estado_anterior=solicitud.estado,
-        estado_nuevo="asignada",
-    ))
+        if r_oferta.rowcount != 1:
+            db.rollback()
+            raise HTTPException(
+                status_code=410,
+                detail={
+                    "type": "urn:m5:problema:oferta-no-vigente",
+                    "title": "Oferta no vigente",
+                    "status": 410,
+                    "codigo": "oferta_no_vigente",
+                },
+            )
 
-    # RF-5.9: trazabilidad de aceptación
-    registrar_evento_aceptacion(
-        db,
-        solicitud_id=solicitud.solicitud_id,
-        oferta_id=oferta.oferta_id,
-        conductor_id=oferta.conductor_id,
-        estado_anterior=solicitud.estado,
-        estado_nuevo="asignada",
-        commit=False,
-    )
+        # Ids de las hermanas, para invalidarlas en Redis después del commit
+        ids_hermanas = [
+            str(i) for i in db.scalars(
+                select(Oferta.oferta_id).where(
+                    Oferta.solicitud_id == solicitud_id,
+                    Oferta.oferta_id != oferta_id,
+                    Oferta.estado == "pendiente",
+                )
+            )
+        ]
+        r_hermanas = db.execute(
+            update(Oferta)
+            .where(
+                Oferta.solicitud_id == solicitud_id,
+                Oferta.oferta_id != oferta_id,
+                Oferta.estado == "pendiente",
+            )
+            .values(estado="cancelada", respondida_en=ahora)
+            .execution_options(synchronize_session=False)
+        )
+        hermanas_canceladas = r_hermanas.rowcount
 
-    db.commit()
+        db.add(HistorialDespacho(
+            id_solicitud=solicitud_id,
+            estado_anterior=solicitud.estado,
+            estado_nuevo="asignada",
+        ))
+        
+        # RF-5.9: trazabilidad de aceptación
+        registrar_evento_aceptacion(
+            db,
+            solicitud_id=solicitud.solicitud_id,
+            oferta_id=oferta.oferta_id,
+            conductor_id=oferta.conductor_id,
+            estado_anterior=solicitud.estado,
+            estado_nuevo="asignada",
+            commit=False,
+        )
+        
+        db.commit()
+    finally:
+        # Se libera siempre: éxito, 409 o 410
+        liberar_lock_asignacion(solicitud_id)
+
+    # Redis: la oferta aceptada y las hermanas ya no pueden volver a usarse (§2B)
+    invalidar_oferta_en_cache(oferta_id)
+    for id_hermana in ids_hermanas:
+        invalidar_oferta_en_cache(id_hermana)
+
+    # Métricas (siempre después del commit)
     registrar_tiempo_asignacion(demora_segundos, origen, tipo_vehiculo)
     registrar_solicitud_cerrada("asignada", origen, tipo_vehiculo)
     registrar_oferta_finalizada("aceptada")
@@ -220,7 +265,6 @@ def _aceptar(
         registrar_oferta_finalizada("cancelada", cantidad=hermanas_canceladas)
 
     return ResultadoRespuestaOferta(repetida=False)
-
 
 def _rechazar(
     db: Session,
@@ -257,7 +301,7 @@ def _rechazar(
         estado_nuevo=solicitud.estado,
     ))
 
-    # RF-5.9
+    # RF-5.9: registrar el rechazo de la oferta
     registrar_evento_rechazo(
         db,
         solicitud_id=solicitud.solicitud_id,
@@ -267,6 +311,9 @@ def _rechazar(
         commit=False,
     )
 
+    oferta_id = str(oferta.oferta_id)
+
     db.commit()
+    invalidar_oferta_en_cache(oferta_id)
     registrar_oferta_finalizada("rechazada")
     return ResultadoRespuestaOferta(repetida=False)
