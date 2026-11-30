@@ -29,7 +29,7 @@ from app.models.evento_notificacion import EventoNotificacion
 from app.routers import oferta, busqueda
 
 # Autenticación y autorización mediante M1 (Keycloak).
-from app.auth import validar_cliente, obtener_token_servicio
+from app.auth import validar_cliente, obtener_token_servicio, validar_token
 from app.services.clientes import validar_estado_cuenta
 from app.services.estimacion import consultar_distancia, consultar_tarifa
 from app.services.busqueda import iniciar_busqueda
@@ -136,6 +136,10 @@ class RespuestaSolicitud(BaseModel):
     tipo_vehiculo: Literal["AUTO", "MOTO"]
     estado: str
     creada_en: datetime
+
+class RespuestaConsultaSolicitud(RespuestaSolicitud):
+    conductor_id: Optional[UUID] = None
+    reserva_id: Optional[UUID] = None
 
 
 class CancelarSolicitudRequest(BaseModel):
@@ -480,4 +484,53 @@ def cancelar_solicitud_previa(
         "mensaje": "Solicitud cancelada correctamente antes de la asignación",
         "solicitud_id": solicitud.solicitud_id,
         "estado": solicitud.estado
+    }
+
+# Consulta del estado de una solicitud (RF-5.6 y RF-5.8).
+@app.get(
+    "/api/v1/solicitudes/{solicitud_id}",
+    response_model=RespuestaConsultaSolicitud,
+    response_model_exclude_none=True,
+    status_code=status.HTTP_200_OK,
+    summary="Consultar el estado de una solicitud"
+)
+def obtener_solicitud(
+    solicitud_id: UUID,
+    payload: dict = Depends(validar_token),
+    db: Session = Depends(obtener_db)
+):
+    # Buscar la solicitud por su identificador.
+    solicitud = db.get(Solicitud, str(solicitud_id))
+
+    if solicitud is None:
+        raise HTTPException(404, "Solicitud no encontrada")
+
+    # Verificar los permisos de acceso.
+    roles = payload.get("realm_access", {}).get("roles", [])
+
+    es_titular = (
+        "CLIENTE" in roles
+        and payload.get("sub") == solicitud.cliente_id
+    )
+
+    es_autorizado = (
+        "OPERADOR" in roles or "SERVICIO" in roles
+    )
+
+    if not es_titular and not es_autorizado:
+        raise HTTPException(403, "Acceso no autorizado")
+
+    # Devolver el estado actual sin modificar la solicitud.
+    return {
+        "solicitud_id": solicitud.solicitud_id,
+        "cliente_id": solicitud.cliente_id,
+        "origen_latitud": solicitud.origen_latitud,
+        "origen_longitud": solicitud.origen_longitud,
+        "destino_latitud": solicitud.destino_latitud,
+        "destino_longitud": solicitud.destino_longitud,
+        "tipo_vehiculo": solicitud.tipo_vehiculo,
+        "estado": solicitud.estado.lower(),
+        "creada_en": solicitud.fecha_creacion,
+        "conductor_id": solicitud.conductor_id,
+        "reserva_id": solicitud.reserva_id
     }
