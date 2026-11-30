@@ -12,8 +12,9 @@ const root = '/api/v1/solicitudes';
 export function create(build, fixture, payload, key) {
   return build('POST', root, root, [201], fixture.token, payload, key);
 }
-export function offers(build, id) {
-  return build('GET', `${root}/${id}/ofertas`, `${root}/{id}/ofertas`, [200]);
+// Desde el 30/11 la lista de ofertas exige un JWT: la pide el servicio (rol SERVICIO, sin chequeo de titularidad).
+export function offers(build, id, service) {
+  return build('GET', `${root}/${id}/ofertas`, `${root}/{id}/ofertas`, [200], service);
 }
 // RF-5.5 (PR #12, 1e888d6): M3 forwards the driver's answer with this body.
 export function accept(build, offer, fixture, service) {

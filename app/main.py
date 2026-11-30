@@ -389,7 +389,7 @@ def crear_solicitud(
 def crear_solicitud_desde_reserva(
     datos: SolicitudDesdeReservaRequest,
     db: Session = Depends(obtener_db),
-    # token_payload: dict = Depends(validar_token),
+    token_payload: dict = Depends(validar_token),
 ):
     reserva_id_str = str(datos.reserva_id)
 
@@ -446,7 +446,7 @@ def cancelar_solicitud_previa(
     solicitud_id: UUID,
     datos: Optional[CancelarSolicitudRequest] = None,
     db: Session = Depends(obtener_db),
-    cliente: Optional[dict] = Depends(validar_cliente_opcional),
+    cliente: dict = Depends(validar_cliente),
 ):
     solicitud = db.query(Solicitud).filter(Solicitud.solicitud_id == str(solicitud_id)).first()
 
@@ -456,8 +456,7 @@ def cancelar_solicitud_previa(
             detail="La solicitud no fue encontrada."
         )
 
-    cliente_id_solicitante = cliente.get("sub") if cliente else (str(datos.cliente_id) if datos and datos.cliente_id else None)
-    if cliente_id_solicitante and str(solicitud.cliente_id) != str(cliente_id_solicitante):
+    if str(solicitud.cliente_id) != str(cliente.get("sub")):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tiene permisos para cancelar una solicitud que no le pertenece."

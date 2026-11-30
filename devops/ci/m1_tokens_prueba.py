@@ -15,9 +15,12 @@ Variables de entorno de entrada: KEYCLOAK_ISSUER, KEYCLOAK_AUDIENCE.
 Escribe en la salida estándar (formato KEY=VALOR):
     M1_CLIENTE_ID        sub del cliente de prueba
     M1_TOKEN_CLIENTE     token con rol CLIENTE
+    M1_TOKEN_OTRO_CLIENTE token con rol CLIENTE de otro cliente (para probar el 403 por titularidad)
     M1_TOKEN_SIN_ROL     token válido pero sin rol CLIENTE (para probar el 403)
     M1_TOKEN_M3          token de servicio de M3: rol SERVICIO y scope m5:offers:respond
                          (con él M3 responde las ofertas en nombre del conductor)
+    M1_TOKEN_M9          token de servicio de M9: rol SERVICIO
+                         (con él M9 activa las solicitudes desde una reserva, RF-5.2)
 """
 
 import argparse
@@ -93,8 +96,10 @@ def main() -> int:
     cliente_id = str(uuid.uuid4())
     print(f"M1_CLIENTE_ID={cliente_id}")
     print(f"M1_TOKEN_CLIENTE={firmar(clave, issuer, audience, cliente_id, ['CLIENTE'])}")
+    print(f"M1_TOKEN_OTRO_CLIENTE={firmar(clave, issuer, audience, str(uuid.uuid4()), ['CLIENTE'])}")
     print(f"M1_TOKEN_SIN_ROL={firmar(clave, issuer, audience, str(uuid.uuid4()), ['CONDUCTOR'])}")
     print(f"M1_TOKEN_M3={firmar(clave, issuer, audience, 'm3-conductores', ['SERVICIO'], 'm5:offers:respond')}")
+    print(f"M1_TOKEN_M9={firmar(clave, issuer, audience, 'm9-reservas', ['SERVICIO'])}")
     return 0
 
 
