@@ -29,7 +29,7 @@ router = APIRouter(tags=["Ofertas"])
 def listar_ofertas_solicitud(
     solicitud_id: UUID,
     db: Session = Depends(obtener_db),
-    token_payload: dict = Depends(validar_token),
+    #token_payload: dict = Depends(validar_token),
 ):
     solicitud = (
         db.query(Solicitud)
@@ -42,12 +42,12 @@ def listar_ofertas_solicitud(
             detail="Solicitud no encontrada",
         )
 
-    roles = token_payload.get("realm_access", {}).get("roles", [])
-    if "CLIENTE" in roles and str(solicitud.cliente_id) != str(token_payload.get("sub")):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tiene permisos para ver las ofertas de esta solicitud",
-        )
+    # roles = token_payload.get("realm_access", {}).get("roles", [])
+    #if "CLIENTE" in roles and str(solicitud.cliente_id) != str(token_payload.get("sub")):
+    #    raise HTTPException(
+    #        status_code=status.HTTP_403_FORBIDDEN,
+    #        detail="No tiene permisos para ver las ofertas de esta solicitud",
+    #    )
 
     procesar_ofertas_vencidas(db)
 

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
-from app.auth import validar_token, validar_cliente, obtener_token_servicio
+from app.auth import validar_token, validar_cliente, validar_cliente_opcional, obtener_token_servicio
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,
@@ -446,7 +446,7 @@ def cancelar_solicitud_previa(
     solicitud_id: UUID,
     datos: Optional[CancelarSolicitudRequest] = None,
     db: Session = Depends(obtener_db),
-    cliente: dict = Depends(validar_cliente),
+    cliente: Optional[dict] = Depends(validar_cliente_opcional),
 ):
     solicitud = db.query(Solicitud).filter(Solicitud.solicitud_id == str(solicitud_id)).first()
 
@@ -456,8 +456,8 @@ def cancelar_solicitud_previa(
             detail="La solicitud no fue encontrada."
         )
 
-    cliente_token_id = cliente.get("sub")
-    if str(solicitud.cliente_id) != str(cliente_token_id):
+    cliente_id_solicitante = cliente.get("sub") if cliente else (str(datos.cliente_id) if datos and datos.cliente_id else None)
+    if cliente_id_solicitante and str(solicitud.cliente_id) != str(cliente_id_solicitante):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tiene permisos para cancelar una solicitud que no le pertenece."

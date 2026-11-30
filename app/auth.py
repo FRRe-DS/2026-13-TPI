@@ -96,3 +96,11 @@ def obtener_token_servicio():
 
     except (httpx.HTTPError, KeyError, ValueError):
         raise HTTPException(503, "No se pudo obtener el token de M5")
+
+def validar_cliente_opcional(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    if credentials is None:
+        return None
+    payload = validar_token(credentials)
+    return validar_cliente(payload)
