@@ -24,7 +24,7 @@
       "conductor_id": "{{request.pathSegments.[3]}}",
       "solicitud_id": "{{jsonPath request.body '$.solicitud_id'}}",
       "estado_temporal": "RESERVADO",
-      "actualizado_en": "{{now format=\"yyyy-MM-dd'T'HH:mm:ssXXX\"}}"
+      "actualizado_en": "{{now}}"
     },
     "transformers": ["response-template"]
   }
