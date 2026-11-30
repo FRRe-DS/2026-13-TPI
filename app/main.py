@@ -389,7 +389,7 @@ def crear_solicitud(
 def crear_solicitud_desde_reserva(
     datos: SolicitudDesdeReservaRequest,
     db: Session = Depends(obtener_db),
-    token_payload: dict = Depends(validar_token),
+    # token_payload: dict = Depends(validar_token),
 ):
     reserva_id_str = str(datos.reserva_id)
 
