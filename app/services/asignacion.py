@@ -15,6 +15,11 @@ from app.observability.metricas import (
     registrar_tiempo_asignacion,
 )
 
+from app.services.trazabilidad import (
+    registrar_evento_aceptacion,
+    registrar_evento_rechazo,
+)
+
 # Estados de solicitud en los que se puede responder una oferta
 _ESTADOS_ACTIVOS = {"pendiente", "buscando"}
 
@@ -195,6 +200,18 @@ def _aceptar(
         estado_anterior=solicitud.estado,
         estado_nuevo="asignada",
     ))
+
+    # RF-5.9: trazabilidad de aceptación
+    registrar_evento_aceptacion(
+        db,
+        solicitud_id=solicitud.solicitud_id,
+        oferta_id=oferta.oferta_id,
+        conductor_id=oferta.conductor_id,
+        estado_anterior=solicitud.estado,
+        estado_nuevo="asignada",
+        commit=False,
+    )
+
     db.commit()
     registrar_tiempo_asignacion(demora_segundos, origen, tipo_vehiculo)
     registrar_solicitud_cerrada("asignada", origen, tipo_vehiculo)
@@ -239,6 +256,17 @@ def _rechazar(
         estado_anterior=solicitud.estado,
         estado_nuevo=solicitud.estado,
     ))
+
+    # RF-5.9
+    registrar_evento_rechazo(
+        db,
+        solicitud_id=solicitud.solicitud_id,
+        oferta_id=oferta.oferta_id,
+        conductor_id=oferta.conductor_id,
+        estado_solicitud=solicitud.estado,
+        commit=False,
+    )
+
     db.commit()
     registrar_oferta_finalizada("rechazada")
     return ResultadoRespuestaOferta(repetida=False)
