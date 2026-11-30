@@ -9,6 +9,12 @@ from app.models.oferta import Oferta
 from app.models.solicitud import Solicitud
 from app.schemas.oferta import RespuestaOfertaRequest, ResultadoRespuestaOferta
 
+from app.observability.metricas import (
+    registrar_oferta_finalizada,
+    registrar_solicitud_cerrada,
+    registrar_tiempo_asignacion,
+)
+
 # Estados de solicitud en los que se puede responder una oferta
 _ESTADOS_ACTIVOS = {"pendiente", "buscando"}
 
@@ -126,6 +132,9 @@ def _aceptar(
     ahora: datetime,
 ) -> ResultadoRespuestaOferta:
     """Asigna el conductor de forma atómica. Solo una transacción concurrente puede ganar."""
+    origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
+    tipo_vehiculo = solicitud.tipo_vehiculo
+    demora_segundos = (ahora - _aware(solicitud.fecha_creacion)).total_seconds()
     r_sol = db.execute(
         update(Solicitud)
         .where(
@@ -170,13 +179,28 @@ def _aceptar(
                 "codigo": "oferta_no_vigente",
             },
         )
-
+    r_hermanas = db.execute(
+    update(Oferta)
+    .where(
+        Oferta.solicitud_id == solicitud.solicitud_id,
+        Oferta.oferta_id != oferta.oferta_id,
+        Oferta.estado == "pendiente",
+    )
+    .values(estado="cancelada", respondida_en=ahora)
+    .execution_options(synchronize_session=False)
+    )
+    hermanas_canceladas = r_hermanas.rowcount
     db.add(HistorialDespacho(
         id_solicitud=solicitud.solicitud_id,
         estado_anterior=solicitud.estado,
         estado_nuevo="asignada",
     ))
     db.commit()
+    registrar_tiempo_asignacion(demora_segundos, origen, tipo_vehiculo)
+    registrar_solicitud_cerrada("asignada", origen, tipo_vehiculo)
+    registrar_oferta_finalizada("aceptada")
+    if hermanas_canceladas > 0:
+        registrar_oferta_finalizada("cancelada", cantidad=hermanas_canceladas)
 
     return ResultadoRespuestaOferta(repetida=False)
 
@@ -216,5 +240,5 @@ def _rechazar(
         estado_nuevo=solicitud.estado,
     ))
     db.commit()
-
+    registrar_oferta_finalizada("rechazada")
     return ResultadoRespuestaOferta(repetida=False)

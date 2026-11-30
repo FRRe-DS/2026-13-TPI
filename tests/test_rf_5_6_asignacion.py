@@ -11,6 +11,36 @@ from app.main import app
 from app.models.despacho import HistorialDespacho
 from app.models.oferta import Oferta
 from app.models.solicitud import Solicitud
+from unittest.mock import patch
+
+
+def test_metricas_cuentan_solo_la_asignacion_ganadora(concurrencia_db):
+    with patch("app.services.asignacion.registrar_tiempo_asignacion") as tiempo, \
+         patch("app.services.asignacion.registrar_solicitud_cerrada") as cerrada, \
+         patch("app.services.asignacion.registrar_oferta_finalizada") as ofertas:
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            o2 = crear_oferta(client, solicitud_id)
+            assert responder(client, o1, "aceptado").status_code == 200
+            assert responder(client, o2, "aceptado").status_code == 409
+
+    tiempo.assert_called_once()
+    segundos, origen, tipo = tiempo.call_args.args
+    assert segundos >= 0 and origen == "inmediata" and tipo == "AUTO"
+    cerrada.assert_called_once_with("asignada", "inmediata", "AUTO")
+    ofertas.assert_any_call("aceptada")
+    ofertas.assert_any_call("cancelada", cantidad=1)
+
+
+def test_metrica_de_rechazo(concurrencia_db):
+    with patch("app.services.asignacion.registrar_oferta_finalizada") as ofertas:
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            assert responder(client, o1, "rechazado").status_code == 200
+
+    ofertas.assert_called_once_with("rechazada")
 
 
 def crear_solicitud(concurrencia_db) -> tuple[str, str]:
@@ -85,7 +115,7 @@ def test_asignacion_unica_con_aceptaciones_concurrentes(concurrencia_db):
             db.query(Oferta).filter(Oferta.solicitud_id == solicitud_id)
         ]
         assert estados.count("aceptada") == 1
-        assert estados.count("pendiente") == 9
+        assert estados.count("cancelada") == 9
 
         historial = db.query(HistorialDespacho).filter(
             HistorialDespacho.id_solicitud == solicitud_id
