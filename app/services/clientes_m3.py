@@ -4,6 +4,7 @@ import httpx
 
 from datetime import datetime, timezone
 from app.schemas.oferta import LoteOfertasM3
+from uuid import UUID
 
 
 class ErrorIntegracionM3(Exception):
@@ -68,3 +69,52 @@ def enviar_lote_ofertas(
             time.sleep(0.5)
 
     raise ErrorIntegracionM3(ultimo_error)
+
+def obtener_vehiculo_activo(
+    conductor_id: str,
+    token_servicio: str,
+) -> str:
+    """Consulta el identificador del vehículo activo del conductor."""
+
+    base_url = os.getenv("M3_URL")
+
+    if not base_url:
+        raise ErrorIntegracionM3("M3 no configurado")
+
+    url = (
+        f"{base_url.rstrip('/')}/api/v1/"
+        f"conductores/{conductor_id}/estado"
+    )
+
+    cabeceras = {
+        "Authorization": f"Bearer {token_servicio}"
+    }
+
+    try:
+        respuesta = httpx.get(
+            url,
+            headers=cabeceras,
+            timeout=5.0,
+        )
+
+        respuesta.raise_for_status()
+
+        vehiculo_id = respuesta.json().get("id_vehiculo_activo")
+
+        # El conductor debe tener un vehículo activo.
+        if not vehiculo_id:
+            raise ErrorIntegracionM3(
+                "El conductor no tiene un vehículo activo"
+            )
+
+        return str(UUID(str(vehiculo_id)))
+
+    except httpx.HTTPError as error:
+        raise ErrorIntegracionM3(
+            "No se pudo consultar el vehículo activo en M3"
+        ) from error
+
+    except (ValueError, TypeError) as error:
+        raise ErrorIntegracionM3(
+            "M3 devolvió un identificador de vehículo inválido"
+        ) from error
