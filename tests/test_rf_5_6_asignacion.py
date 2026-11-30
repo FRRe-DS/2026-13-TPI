@@ -186,3 +186,63 @@ def test_rechazar_deja_la_solicitud_activa_y_permite_otra_oferta(concurrencia_db
         assert responder(client, o1, "aceptado").status_code == 410
         # La otra oferta sigue disponible
         assert responder(client, o2, "aceptado").status_code == 200
+
+def test_lock_ocupado_da_409_y_no_asigna(concurrencia_db):
+    with patch("app.services.asignacion.adquirir_lock_asignacion", return_value=False), \
+         patch("app.services.asignacion.liberar_lock_asignacion") as liberar:
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            r = responder(client, o1, "aceptado")
+
+    assert r.status_code == 409
+    liberar.assert_not_called()  # no tomó el candado, no libera el de otro
+    with concurrencia_db() as db:
+        assert db.get(Solicitud, solicitud_id).conductor_id is None
+
+
+def test_aceptar_libera_el_lock_e_invalida_las_ofertas(concurrencia_db):
+    with patch("app.services.asignacion.liberar_lock_asignacion") as liberar, \
+         patch("app.services.asignacion.invalidar_oferta_en_cache") as invalidar:
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            o2 = crear_oferta(client, solicitud_id)
+            assert responder(client, o1, "aceptado").status_code == 200
+
+    liberar.assert_called_once_with(solicitud_id)
+    assert {c.args[0] for c in invalidar.call_args_list} == {o1["oferta_id"], o2["oferta_id"]}
+
+
+def test_rechazar_invalida_la_oferta_en_cache(concurrencia_db):
+    with patch("app.services.asignacion.invalidar_oferta_en_cache") as invalidar:
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            assert responder(client, o1, "rechazado").status_code == 200
+
+    invalidar.assert_called_once_with(o1["oferta_id"])
+
+
+def test_oferta_sin_clave_en_cache_da_410(concurrencia_db):
+    with patch("app.services.asignacion.oferta_sigue_vigente_en_cache", return_value=False):
+        with TestClient(app) as client:
+            solicitud_id, _ = crear_solicitud(concurrencia_db)
+            o1 = crear_oferta(client, solicitud_id)
+            r = responder(client, o1, "aceptado")
+
+    assert r.status_code == 410
+    with concurrencia_db() as db:
+        assert db.get(Solicitud, solicitud_id).conductor_id is None
+
+
+def test_idempotencia_no_se_rompe_con_la_clave_ya_invalidada(concurrencia_db):
+    with TestClient(app) as client:
+        solicitud_id, _ = crear_solicitud(concurrencia_db)
+        o1 = crear_oferta(client, solicitud_id)
+        assert responder(client, o1, "aceptado").status_code == 200
+
+        with patch("app.services.asignacion.oferta_sigue_vigente_en_cache", return_value=False):
+            r = responder(client, o1, "aceptado")
+
+    assert r.status_code == 200  # repetida, no 410
