@@ -41,7 +41,11 @@ def buscar_candidatos(
     Es de solo lectura: no reserva a nadie. M4 amplía el radio por su cuenta
     (5, 6.5, 8 y 9.5 km) y devuelve la lista ordenada del más cercano al más lejano.
     """
-    base_url = os.getenv("M4_BASE_URL", "http://localhost:8004")
+    base_url = (
+    os.getenv("M4_URL")
+    or os.getenv("M4_BASE_URL")
+    or "http://localhost:8004"
+)
     timeout = float(os.getenv("M4_TIMEOUT_SEG", "3"))
     token = os.getenv("M4_TOKEN")
 
@@ -100,7 +104,11 @@ def _cambiar_reserva(
     cliente: httpx.Client | None,
 ) -> ResultadoReservaM4:
     """Envía a M4 el pedido RESERVADO o LIBERADO para un conductor y una solicitud."""
-    base_url = os.getenv("M4_BASE_URL", "http://localhost:8004")
+    base_url = (
+    os.getenv("M4_URL")
+    or os.getenv("M4_BASE_URL")
+    or "http://localhost:8004"
+)
     timeout = float(os.getenv("M4_TIMEOUT_SEG", "3"))
     token = os.getenv("M4_TOKEN")
 
