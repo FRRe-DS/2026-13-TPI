@@ -90,8 +90,10 @@ class Stub(BaseHTTPRequestHandler):
             body = [] if case == 'empty' else OFFERS
         elif self.path == f'{ROOT}/{REQUEST}' and self.command == 'GET':
             state = 'pendiente' if case == 'unassigned' else 'asignada'
+            winner = uid(3 if case == 'wrong-winner' else 2)
+            # G04 informa conductorId y G13 (PR #27) conductor_id.
             body = dict(solicitud_id=REQUEST, cliente_id=uid(1), estado=state,
-                        conductorId=uid(3 if case == 'wrong-winner' else 2))
+                        conductorId=winner, conductor_id=winner)
         elif self.path == f'/api/v1/offers/{uid(9100)}/driver-response' and self.command == 'POST':
             body = dict(status='ACCEPTED', tripId=uid(9999))
         elif self.path == f'/api/v1/offers/{uid(9101)}/driver-response' and self.command == 'POST':
@@ -193,23 +195,25 @@ export default function () {{
     d = k6_case('empty', 99, reason='no_eligible_offers')
     assert d['business']['created201'] == 1 and d['business']['accepted'] == 0
     k6_case('redirect', 99, reason='redirect', requests=1)
+    k6_case('assigned', 0, verified=True, requests=4)
+    for case in ('unassigned', 'wrong-winner'):
+        d = k6_case(case, 99, reason='persisted_winner_mismatch', requests=4)
+        assert d['business']['created201'] == 1 and d['business']['accepted'] == 1
     if IMPL == 'G04':
-        k6_case('assigned', 0, verified=True, requests=4)
-        for case in ('unassigned', 'wrong-winner'):
-            d = k6_case(case, 99, reason='persisted_winner_mismatch', requests=4)
-            assert d['business']['created201'] == 1 and d['business']['accepted'] == 1
         d = k6_case('race-conflict', 0, verified=True, requests=5, overrides={'PROFILE': 'race'})
         assert d['metrics']['m5_race_conflicts']['values']['count'] == 1
         k6_case('race-expiry', 99, reason='conflict_or_expiry', requests=5, overrides={'PROFILE': 'race'})
     else:
-        d = k6_case('offer-only', 99, reason='parent_readback_unavailable', requests=4)
-        assert d['business']['created201'] == 1 and d['business']['accepted'] == 1
+        # G13 (desde el 30/11, con GET /solicitudes/{id}): más de 5 VU exige la verificación previa de 1 VU.
         fake = write('reviewed-smoke.json', {'schema': 1, 'strictPassed': True, 'run': {
             'impl': IMPL, 'commit': SHA, 'base': base, 'profile': 'smoke', 'targetVUs': 1}})
-        for label, proof in [('missing', ''), ('invalid', config), ('matching-shaped', fake)]:
-            k6_case(f'preflight-{label}', 107, reason='observes the persisted parent', inspect=True, requests=0,
-                    overrides={'PROFILE': 'load', 'TARGET_VUS': '50', 'ALLOW_HIGH_LOAD': f'{base}@50',
-                               'PREFLIGHT_SUMMARY': proof})
+        high = {'PROFILE': 'load', 'TARGET_VUS': '50', 'ALLOW_HIGH_LOAD': f'{base}@50'}
+        k6_case('preflight-missing', 107, reason='one-VU preflight required', inspect=True, requests=0,
+                overrides=high | {'PREFLIGHT_SUMMARY': ''})
+        k6_case('preflight-invalid', 107, reason='does not match', inspect=True, requests=0,
+                overrides=high | {'PREFLIGHT_SUMMARY': config})
+        k6_case('preflight-matching', 0, inspect=True, requests=0, overrides=high | {'PREFLIGHT_SUMMARY': fake, 'FIXTURES_FILE': fixtures(50)})
+        fixtures(1)  # fixtures() reescribe el mismo archivo: se vuelve al de 1 cliente.
 
     unsafe = 'Unsafe effective k6 options'
     for label, opt in [('insecure-tls', '--insecure-skip-tls-verify'), ('redirect-override', '--max-redirects=1'),
@@ -226,7 +230,7 @@ export default function () {{
         k6_case(f'invalid-target {bad!r}', 107, reason='BASE_URL', requests=0,
                 overrides={'BASE_URL': bad, 'ALLOW_REMOTE': bad})
     k6_case('high-without-opt-in', 107, inspect=True, requests=0,
-            reason='ALLOW_HIGH_LOAD' if IMPL == 'G04' else 'observes the persisted parent',
+            reason='ALLOW_HIGH_LOAD',
             overrides={'PROFILE': 'load', 'TARGET_VUS': '50', 'ALLOW_HIGH_LOAD': ''})
     k6_case('fixtures-short', 107, reason='Insufficient fixtures', overrides={'TARGET_VUS': '5'}, requests=0)
     k6_case('fixtures-1000', 0, inspect=True, overrides={'FIXTURES_FILE': fixtures(1000)}, requests=0)

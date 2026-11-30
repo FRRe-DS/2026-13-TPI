@@ -1,4 +1,10 @@
-# Verificar la asignación real en M5: bloqueo en `main` de G13
+# Verificar la asignación real en M5 (G13)
+
+> **Actualización del 30/11/2026:** G13 mergeó la emisión de ofertas (PR #26) y
+> `GET /api/v1/solicitudes/{id}` (PR #27). El adaptador ahora verifica la asignación guardada con
+> esa consulta y los perfiles de 50, 100, 500 y 1000 VU están habilitados. Los resultados de los
+> escenarios A-D están en [`reportes/README.md`](reportes/README.md) y el procedimiento, en
+> [`local/`](local/). Lo que sigue describe el estado del 29/11, cuando el bloqueo seguía vigente.
 
 Use la prueba básica estricta (`smoke`) de un usuario virtual (VU) para diagnosticar el flujo. No publique mediciones que solo comprueban la creación como si fueran asignaciones exitosas. El ejecutor usa las rutas registradas y no considera que la respuesta de la aceptación o la evidencia de las ofertas verifiquen la asignación de la solicitud. Los archivos del ejecutor, las métricas, la configuración y la preparación de datos de prueba son idénticos byte por byte a los de G04; el adaptador es específico de G13. La prueba E2E existente no cambia.
 
