@@ -1,0 +1,16 @@
+# Errores de la app en la corrida g13-A-50vu, por mensaje
+    499 sqlalchemy.exc.TimeoutError: QueuePool limit of size N overflow N reached, connection timed out, timeout N (Background on this error at: https://sqlalche.me/e/N
+    472 ERROR:    Exception in ASGI application
+      3 N-N-N N:N:N,N ERROR [app.services.notificaciones] [notificaciones.py:N] [trace_id=N span_id=N resource.service.name=mN-gN trace_sampled=False] - Error al reinte
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=fNfNaNbdNecNbNedNc span_id=dNcNfN resource.service.name=mN-gN trace_sampled=True] - Error al iniciar la bú
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=fNdNaNeNfNaNfNdNeNaea span_id=NeNfNcNdaNfNdNd resource.service.name=mN-gN trace_sampled=True] - Error al in
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=fNcNcNcNcbaNfNdN span_id=NfbaNc resource.service.name=mN-gN trace_sampled=True] - Error al iniciar la búsq
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=fNbNbNfNfNeNc span_id=baNceNcNefNdNba resource.service.name=mN-gN trace_sampled=True] - Error al iniciar la
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=fNaNcNbNaNafNbNbN span_id=dfNdfNcNbNa resource.service.name=mN-gN trace_sampled=True] - Error al iniciar la
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=eNcNdcNfNbNfNabNeaNfN span_id=edNcNfNaceN resource.service.name=mN-gN trace_sampled=True] - Error al inicia
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=cNfNfNaNcNbNfdNdabNbNbN span_id=NcfNaeeNdNc resource.service.name=mN-gN trace_sampled=True] - Error al inic
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=aaNaNcNcdfNcddNffNeNeedce span_id=fcNcNfNaNeNcbN resource.service.name=mN-gN trace_sampled=True] - Error al
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=aNcaNdNcNebdNfNdNdNeN span_id=NdfNbfaNcNaccN resource.service.name=mN-gN trace_sampled=True] - Error al ini
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=NffcNaNdNfNefNaNcNeN span_id=NecNaNbNb resource.service.name=mN-gN trace_sampled=True] - Error al iniciar l
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=NfcafNcNdNbNaNbadN span_id=NeNdNfNecNafeN resource.service.name=mN-gN trace_sampled=True] - Error al inicia
+      1 N-N-N N:N:N,N ERROR [app.main] [main.py:N] [trace_id=NccNcNcdNffbNbabfceNfNeNf span_id=NcNffNbeNbeN resource.service.name=mN-gN trace_sampled=True] - Error al i

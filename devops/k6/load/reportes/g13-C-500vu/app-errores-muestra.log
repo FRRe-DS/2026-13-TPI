@@ -1,0 +1,60 @@
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+2026-11-30 17:05:51,241 ERROR [app.main] [main.py:225] [trace_id=f87e5ccbd0944f9890da328cb04d1666 span_id=b485cac6a72c1879 resource.service.name=m5-g13 trace_sampled=True] - Error al iniciar la búsqueda de la solicitud be1dd6d7-ddf3-4213-89ec-b0feb4b5a766
+Traceback (most recent call last):
+  File "/app/app/main.py", line 220, in ejecutar_busqueda
+    iniciar_busqueda(db, solicitud_id)
+  File "/app/app/services/busqueda.py", line 40, in iniciar_busqueda
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
+2026-11-30 17:05:51,413 ERROR [app.main] [main.py:225] [trace_id=7fb7c7e16b074065b6712ef8ab8254a1 span_id=eaa1a46e9300005d resource.service.name=m5-g13 trace_sampled=True] - Error al iniciar la búsqueda de la solicitud f5519f26-8bea-4b1f-8a17-16ea2f549d8e
+Traceback (most recent call last):
+  File "/app/app/main.py", line 220, in ejecutar_busqueda
+    iniciar_busqueda(db, solicitud_id)
+  File "/app/app/services/busqueda.py", line 40, in iniciar_busqueda
+--
+2026-11-30 17:05:51,524 ERROR [app.main] [main.py:225] [trace_id=3d97412023d74771bf3650fb4c0abb37 span_id=ee47562a9373745c resource.service.name=m5-g13 trace_sampled=True] - Error al iniciar la búsqueda de la solicitud e3339a80-9233-4a1a-b09b-8a242e82a987
+Traceback (most recent call last):
+  File "/app/app/main.py", line 220, in ejecutar_busqueda
+    iniciar_busqueda(db, solicitud_id)
+  File "/app/app/services/busqueda.py", line 40, in iniciar_busqueda
+--
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/protocols/http/h11_impl.py", line 411, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.10/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+--
