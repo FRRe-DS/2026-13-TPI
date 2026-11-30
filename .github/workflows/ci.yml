@@ -4,8 +4,9 @@
 # son los mismos en G04 y G13; solo cambia el setup de cada stack.
 #
 #   build      instala dependencias y verifica que la app carga
-#   unit-tests pytest (SQLite, como hoy) con reporte JUnit en el resumen
-#   e2e        app + MySQL real + mocks de M1, M2, M4 y M8 (WireMock), flujo con k6;
+#   unit-tests pytest (SQLite, como hoy, + Redis para los tests de caché) con reporte JUnit
+#   e2e        app + MySQL y Redis reales + mocks de M1, M2, M3, M4 y M8 (WireMock), flujo con k6
+#              y tokens de M1 firmados en el job (mismo formato que Keycloak);
 #              la app exporta su telemetría (OpenTelemetry) a otel-lgtm y se verifica que llegue
 #   sast       CodeQL + Quality Gate (bloquean alertas altas y críticas)
 #   secrets    gitleaks sobre el árbol actual y los commits nuevos
@@ -65,6 +66,19 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine # la misma imagen que compose.yaml (RNF-11: caché de ofertas y locks)
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
     steps:
       - uses: actions/checkout@v7
 
@@ -112,7 +126,18 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=30
+      redis:
+        image: redis:7-alpine # la misma imagen que compose.yaml (RNF-11: caché de ofertas y locks)
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
     env:
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
       MYSQL_HOST: 127.0.0.1
       MYSQL_PORT: "3306"
       MYSQL_USER: m5_user
@@ -180,6 +205,7 @@ jobs:
           mkdir -p reports
           nohup opentelemetry-instrument uvicorn app.main:app --host 127.0.0.1 --port 8000 > reports/m5.log 2>&1 &
           timeout 60 bash -c 'until curl -fsS "$BASE_URL/health/ready" >/dev/null; do sleep 1; done'
+          curl -fsS "$BASE_URL/health/ready" | python -c "import json,sys; r=json.load(sys.stdin); print(r); sys.exit(r.get('redis') != 'connected')"
 
       - uses: grafana/setup-k6-action@v1
         with:
