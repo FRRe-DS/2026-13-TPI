@@ -66,5 +66,15 @@ services:
       - mysql
       - redis
 
+  # Descomentar para levantar Keycloak local con el realm preconfigurado de M1
+  # keycloak:
+  #   image: ghcr.io/lucasbarbagallo/2026-tpi-m1/keycloak:latest
+  #   container_name: m5_keycloak
+  #   restart: unless-stopped
+  #   environment:
+  #     KEYCLOAK_ADMIN: admin
+  #     KEYCLOAK_ADMIN_PASSWORD: ds2026
+  #   ports:
+  #     - "8080:8080"
 volumes:
   mysql_data:

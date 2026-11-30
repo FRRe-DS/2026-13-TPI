@@ -10,7 +10,7 @@ from app.services.ofertas_service import emitir_lote_ofertas
 
 client = TestClient(app)
 
-CLIENTE_ID = "550e8400-e29b-41d4-a716-446655440000"
+CLIENTE_ID = "11111111-1111-1111-1111-111111111111"
 OTRO_CLIENTE_ID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 
 
@@ -60,7 +60,7 @@ def test_emitir_lote_y_listar_ofertas_solicitud(db_pruebas):
 
 
 def test_oferta_expira_automaticamente_al_consultar(db_pruebas):
-    conductor_id = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+    conductor_id = "11111111-1111-1111-1111-111111111111"
     solicitud = Solicitud(
         cliente_id=CLIENTE_ID,
         origen_latitud=-27.4512,
@@ -94,9 +94,14 @@ def test_oferta_expira_automaticamente_al_consultar(db_pruebas):
 
 # ── RF 5.7 - Cancelación previa ────────────────────────────────────────────
 
-def _crear_solicitud_para_cancelar(db_pruebas, tipo_vehiculo="AUTO", estado="pendiente"):
+def _crear_solicitud_para_cancelar(
+    db_pruebas,
+    tipo_vehiculo="AUTO",
+    estado="pendiente",
+    cliente_id=CLIENTE_ID,
+):
     solicitud = Solicitud(
-        cliente_id=CLIENTE_ID,
+        cliente_id=cliente_id,
         origen_latitud=-27.4512,
         origen_longitud=-58.9866,
         destino_latitud=-27.4601,
@@ -135,11 +140,11 @@ def test_cancelacion_solicitud_no_existente():
 
 
 def test_cancelacion_cliente_no_propietario(db_pruebas):
-    solicitud_id = _crear_solicitud_para_cancelar(db_pruebas)
+    solicitud_id = _crear_solicitud_para_cancelar(db_pruebas, cliente_id=OTRO_CLIENTE_ID)
 
     respuesta = client.post(
         f"/api/v1/solicitudes/{solicitud_id}/cancelar",
-        json={"cliente_id": OTRO_CLIENTE_ID},
+        json={"cliente_id": CLIENTE_ID},
     )
     assert respuesta.status_code == 403
 

@@ -12,7 +12,7 @@ from app.models.solicitud import Solicitud
 
 client = TestClient(app)
 
-CLIENTE_ID = "550e8400-e29b-41d4-a716-446655440000"
+CLIENTE_ID = "11111111-1111-1111-1111-111111111111"
 CONDUCTOR_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 CONDUCTOR_ID_OTRO = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 

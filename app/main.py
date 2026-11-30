@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
+from app.auth import validar_token, validar_cliente, obtener_token_servicio
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,
@@ -387,7 +388,8 @@ def crear_solicitud(
 )
 def crear_solicitud_desde_reserva(
     datos: SolicitudDesdeReservaRequest,
-    db: Session = Depends(obtener_db)
+    db: Session = Depends(obtener_db),
+    token_payload: dict = Depends(validar_token),
 ):
     reserva_id_str = str(datos.reserva_id)
 
@@ -443,7 +445,8 @@ def crear_solicitud_desde_reserva(
 def cancelar_solicitud_previa(
     solicitud_id: UUID,
     datos: Optional[CancelarSolicitudRequest] = None,
-    db: Session = Depends(obtener_db)
+    db: Session = Depends(obtener_db),
+    cliente: dict = Depends(validar_cliente),
 ):
     solicitud = db.query(Solicitud).filter(Solicitud.solicitud_id == str(solicitud_id)).first()
 
@@ -451,6 +454,13 @@ def cancelar_solicitud_previa(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="La solicitud no fue encontrada."
+        )
+
+    cliente_token_id = cliente.get("sub")
+    if str(solicitud.cliente_id) != str(cliente_token_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tiene permisos para cancelar una solicitud que no le pertenece."
         )
 
     if datos and str(solicitud.cliente_id) != str(datos.cliente_id):

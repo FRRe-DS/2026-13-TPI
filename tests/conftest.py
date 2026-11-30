@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import obtener_db
 from app.main import app
 from app.models.solicitud import Base
+from app.auth import validar_token, validar_cliente, validar_conductor
 
 # Base de datos SQLite en memoria para tests aislados
 SQLITE_DATABASE_URL = "sqlite:///:memory:"
@@ -16,6 +17,26 @@ test_engine = create_engine(
     poolclass=StaticPool,
 )
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+def _fake_usuario_autenticado():
+    return {
+        "sub": "11111111-1111-1111-1111-111111111111",
+        "email": "test@g13.local",
+        "realm_access": {"roles": ["CLIENTE", "CONDUCTOR"]},
+    }
+
+
+@pytest.fixture(autouse=True)
+def mock_autenticacion():
+    """Simula un usuario autenticado con roles CLIENTE y CONDUCTOR en todos los tests."""
+    app.dependency_overrides[validar_token] = _fake_usuario_autenticado
+    app.dependency_overrides[validar_cliente] = _fake_usuario_autenticado
+    app.dependency_overrides[validar_conductor] = _fake_usuario_autenticado
+    yield
+    app.dependency_overrides.pop(validar_token, None)
+    app.dependency_overrides.pop(validar_cliente, None)
+    app.dependency_overrides.pop(validar_conductor, None)
 
 
 @pytest.fixture(autouse=True)

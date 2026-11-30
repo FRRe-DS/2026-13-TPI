@@ -1,4 +1,5 @@
 import os
+from functools import lru_cache
 import jwt
 import httpx
 
@@ -13,6 +14,10 @@ KEYCLOAK_CLIENT_ID = os.getenv("KEYCLOAK_CLIENT_ID")
 KEYCLOAK_CLIENT_SECRET = os.getenv("KEYCLOAK_CLIENT_SECRET")
 
 security = HTTPBearer(auto_error=False)
+
+@lru_cache(maxsize=1)
+def _get_jwks_client(issuer: str) -> PyJWKClient:
+    return PyJWKClient(f"{issuer}/protocol/openid-connect/certs")
 
 #Esta función verifica la autenticidad y vigencia del token y devuelve sus datos.
 def validar_token(
@@ -57,6 +62,14 @@ def validar_cliente(payload: dict = Depends(validar_token)):
             detail="El usuario no tiene permisos para solicitar viajes"
         )
 
+    return payload
+def validar_conductor(payload: dict = Depends(validar_token)):
+    roles = payload.get("realm_access", {}).get("roles", [])
+    if "CONDUCTOR" not in roles:
+        raise HTTPException(
+            status_code=403,
+            detail="El usuario no tiene permisos de conductor"
+        )
     return payload
 
 def obtener_token_servicio():

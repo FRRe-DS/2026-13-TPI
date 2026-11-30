@@ -17,7 +17,7 @@ from app.schemas.oferta import (
 )
 from app.services.asignacion import procesar_respuesta_oferta
 from app.services.ofertas_service import procesar_ofertas_vencidas
-
+from app.auth import validar_token
 router = APIRouter(tags=["Ofertas"])
 
 
@@ -29,6 +29,7 @@ router = APIRouter(tags=["Ofertas"])
 def listar_ofertas_solicitud(
     solicitud_id: UUID,
     db: Session = Depends(obtener_db),
+    token_payload: dict = Depends(validar_token),
 ):
     solicitud = (
         db.query(Solicitud)
@@ -39,6 +40,13 @@ def listar_ofertas_solicitud(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Solicitud no encontrada",
+        )
+
+    roles = token_payload.get("realm_access", {}).get("roles", [])
+    if "CLIENTE" in roles and str(solicitud.cliente_id) != str(token_payload.get("sub")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tiene permisos para ver las ofertas de esta solicitud",
         )
 
     procesar_ofertas_vencidas(db)
@@ -62,7 +70,15 @@ def listar_ofertas_conductor(
         default=None, description="Filtra por el estado de la oferta."
     ),
     db: Session = Depends(obtener_db),
-):
+    token_payload: dict = Depends(validar_token),
+): 
+    roles = token_payload.get("realm_access", {}).get("roles", [])
+    if "CONDUCTOR" in roles and str(conductor_id) != str(token_payload.get("sub")):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tiene permisos para ver las ofertas de otro conductor",
+        )
+
     procesar_ofertas_vencidas(db)
 
     query = db.query(Oferta).filter(Oferta.conductor_id == str(conductor_id))
@@ -78,7 +94,11 @@ def listar_ofertas_conductor(
     status_code=status.HTTP_201_CREATED,
     summary="Crear oferta para un conductor",
 )
-def crear_oferta(oferta_in: OfertaCreate, db: Session = Depends(obtener_db)):
+def crear_oferta(
+    oferta_in: OfertaCreate, 
+    db: Session = Depends(obtener_db), 
+    token_payload: dict = Depends(validar_token),
+):
     ahora = datetime.now(timezone.utc)
     nueva_oferta = Oferta(
         solicitud_id=oferta_in.solicitud_id,
@@ -107,6 +127,7 @@ def responder_oferta(
     oferta_id: str,
     body: RespuestaOfertaRequest,
     db: Session = Depends(obtener_db),
+    token_payload: dict = Depends(validar_token),
 ):
     if oferta_id != body.oferta_id:
         raise HTTPException(
