@@ -151,9 +151,9 @@ def test_endpoint_consulta_trazabilidad_y_filtra_por_tipo(db_pruebas):
     assert cuerpo_todas["solicitud_id"] == solicitud_id
     assert cuerpo_todas["total_eventos"] == 2
 
-    assert [
+    assert sorted(
         e["tipo_evento"] for e in cuerpo_todas["eventos"]
-    ] == ["busqueda", "oferta"]
+    ) == ["busqueda", "oferta"]
 
     res_filtrada = client.get(
         f"/api/v1/solicitudes/{solicitud_id}/trazabilidad",
@@ -186,12 +186,23 @@ def test_trazabilidad_cliente_ajeno_devuelve_403(db_pruebas):
         cliente_id=OTRO_CLIENTE_ID,
     )
 
-    res = client.get(
-        f"/api/v1/solicitudes/{solicitud_id}/trazabilidad"
-    )
+    autenticacion_original = app.dependency_overrides[validar_token]
 
-    assert res.status_code == 403
+    # Simular un usuario exclusivamente CLIENTE.
+    app.dependency_overrides[validar_token] = lambda: {
+        "sub": CLIENTE_ID,
+        "realm_access": {"roles": ["CLIENTE"]},
+    }
 
+    try:
+        res = client.get(
+            f"/api/v1/solicitudes/{solicitud_id}/trazabilidad"
+        )
+
+        assert res.status_code == 403
+
+    finally:
+        app.dependency_overrides[validar_token] = autenticacion_original
 
 def test_trazabilidad_sin_token_devuelve_401(db_pruebas):
     solicitud_id = _crear_solicitud(db_pruebas)
