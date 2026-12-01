@@ -7,6 +7,7 @@ from app.models.solicitud import Solicitud
 from app.schemas.oferta import ItemOfertaM3, LoteOfertasM3
 from app.observability.metricas import registrar_oferta_finalizada
 from app.cache.redis_client import registrar_oferta_ttl
+from app.services.trazabilidad import registrar_evento_oferta, registrar_evento_vencimiento
 PLAZO_OFERTA_SEGUNDOS = 30
 
 
@@ -30,6 +31,18 @@ def emitir_lote_ofertas(
         )
         db.add(oferta)
         ofertas_creadas.append(oferta)
+
+    # rf 5.9 Genera los oferta_id antes de registrar la trazabilidad
+    db.flush()
+    for oferta in ofertas_creadas:
+        registrar_evento_oferta(
+            db,
+            solicitud_id=oferta.solicitud_id,
+            oferta_id=oferta.oferta_id,
+            conductor_id=oferta.conductor_id,
+            vence_en=vence_en,
+            commit=False,
+        )
 
     db.commit()
     for oferta in ofertas_creadas:
@@ -69,6 +82,15 @@ def procesar_ofertas_vencidas(db: Session) -> int:
 
     for oferta in vencidas:
         oferta.estado = "vencida"
+
+        # RF 5.9
+        registrar_evento_vencimiento(
+            db,
+            solicitud_id=oferta.solicitud_id,
+            oferta_id=oferta.oferta_id,
+            conductor_id=oferta.conductor_id,
+            commit=False,
+        )
 
     db.commit()
 

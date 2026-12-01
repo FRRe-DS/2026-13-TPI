@@ -12,6 +12,7 @@ from app.services.clientes_m4 import ErrorIntegracionM4
 from app.observability.metricas import registrar_solicitud_cerrada
 from app.services.despacho import despachar_ofertas
 from app.services.clientes_m3 import ErrorIntegracionM3
+from app.services.trazabilidad import registrar_evento_busqueda
 
 # Estados según el contrato del Grupo 4 (snake_case minúscula)
 ESTADO_PENDIENTE = "pendiente"
@@ -67,6 +68,17 @@ def iniciar_busqueda(db: Session, solicitud_id: str) -> RespuestaBusqueda:
             detail=f"No se puede iniciar la búsqueda: el estado actual es '{estado_inicial}'.",
         )
     _registrar(db, solicitud_id, estado_inicial, ESTADO_BUSCANDO)
+
+    # RF-5.9: registrar evento de búsqueda
+    registrar_evento_busqueda(
+        db,
+        solicitud_id,
+        estado_anterior=estado_inicial,
+        estado_nuevo=ESTADO_BUSCANDO,
+        resultado="iniciada",
+        commit=False,
+    )
+
     db.commit()
     db.refresh(solicitud)
 

@@ -5,8 +5,8 @@ from app.models.solicitud import Base, Solicitud
 from app.models.oferta import Oferta
 from app.models.despacho import HistorialDespacho
 from app.models.evento_notificacion import EventoNotificacion
+from app.models.trazabilidad import EventoDespacho
 from app.models.evento_m6 import EventoM6
-
 
 Base.metadata.create_all(bind=engine)
 

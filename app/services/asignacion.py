@@ -21,6 +21,12 @@ from app.observability.metricas import (
     registrar_tiempo_asignacion,
 )
 
+
+from app.services.trazabilidad import (
+    registrar_evento_aceptacion,
+    registrar_evento_rechazo,
+
+)
 from app.cache.redis_client import (
     adquirir_lock_asignacion,
     invalidar_oferta_en_cache,
@@ -276,6 +282,7 @@ def _aceptar(
             .values(estado="aceptada", respondida_en=ahora)
             .execution_options(synchronize_session=False)
         )
+
         if r_oferta.rowcount != 1:
             db.rollback()
             raise HTTPException(
@@ -315,6 +322,18 @@ def _aceptar(
             estado_anterior=solicitud.estado,
             estado_nuevo="asignada",
         ))
+        
+        # RF-5.9: trazabilidad de aceptación
+        registrar_evento_aceptacion(
+            db,
+            solicitud_id=solicitud.solicitud_id,
+            oferta_id=oferta.oferta_id,
+            conductor_id=oferta.conductor_id,
+            estado_anterior=solicitud.estado,
+            estado_nuevo="asignada",
+            commit=False,
+        )
+        
         db.commit()
     finally:
         # Se libera siempre: éxito, 409 o 410
@@ -353,6 +372,7 @@ def _rechazar(
         .values(estado="rechazada", respondida_en=ahora)
         .execution_options(synchronize_session=False)
     )
+
     if r_oferta.rowcount != 1:
         db.rollback()
         raise HTTPException(
@@ -370,12 +390,25 @@ def _rechazar(
         estado_anterior=solicitud.estado,
         estado_nuevo=solicitud.estado,
     ))
+
+    # RF-5.9: registrar el rechazo de la oferta.
+    registrar_evento_rechazo(
+        db,
+        solicitud_id=solicitud.solicitud_id,
+        oferta_id=oferta.oferta_id,
+        conductor_id=oferta.conductor_id,
+        estado_solicitud=solicitud.estado,
+        commit=False,
+    )
+
     oferta_id = str(oferta.oferta_id)
     db.commit()
+
+    # Invalidar la caché y registrar la métrica de rechazo.
     invalidar_oferta_en_cache(oferta_id)
     registrar_oferta_finalizada("rechazada")
-    return ResultadoRespuestaOferta(repetida=False)
 
+    return ResultadoRespuestaOferta(repetida=False)
 
 def reintentar_viajes_pendientes():
     """Recupera solicitudes asignadas sin viaje confirmado."""

@@ -29,7 +29,7 @@ from app.observability.metricas import (
 from app.database import obtener_db, SessionLocal
 from app.models.solicitud import Solicitud
 from app.models.evento_notificacion import EventoNotificacion
-from app.routers import oferta, busqueda
+from app.routers import oferta, busqueda, trazabilidad
 
 # Autenticación y autorización mediante M1 (Keycloak).
 from app.auth import validar_cliente, validar_servicio, obtener_token_servicio, validar_token
@@ -44,6 +44,7 @@ from app.services.notificaciones import (
     procesar_evento,
     reintentar_eventos_pendientes
 )
+from app.services.trazabilidad import registrar_evento_cancelacion
 # redis
 from app.cache.redis_client import verificar_conexion_redis
 
@@ -148,6 +149,7 @@ def readiness_check(db: Session = Depends(obtener_db)):
 
 app.include_router(oferta.router, prefix="/api/v1")
 app.include_router(busqueda.router, prefix="/api/v1")
+app.include_router(trazabilidad.router, prefix="/api/v1")
 
 
 class SolicitudViaje(BaseModel):
@@ -510,7 +512,18 @@ def cancelar_solicitud_previa(
     origen = "reserva" if solicitud.reserva_id is not None else "inmediata"
     tipo_vehiculo = solicitud.tipo_vehiculo
 
+    estado_anterior = solicitud.estado
     solicitud.estado = "cancelada"
+
+    registrar_evento_cancelacion(
+        db,
+        solicitud_id=solicitud.solicitud_id,
+        estado_anterior=estado_anterior,
+        estado_nuevo="cancelada",
+        motivo="cancelacion_previa",
+        commit=False,
+    )
+
     db.commit()
 
     # Métrica DevOps: registrar el cierre de la solicitud por cancelación.
