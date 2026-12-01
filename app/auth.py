@@ -1,11 +1,14 @@
 import os
+import time
 from functools import lru_cache
+from typing import Optional
 import jwt
 import httpx
 
 from jwt import PyJWKClient
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
 
 KEYCLOAK_ISSUER = os.getenv("KEYCLOAK_ISSUER")
 KEYCLOAK_AUDIENCE = os.getenv("KEYCLOAK_AUDIENCE")
@@ -15,11 +18,15 @@ KEYCLOAK_CLIENT_SECRET = os.getenv("KEYCLOAK_CLIENT_SECRET")
 
 security = HTTPBearer(auto_error=False)
 
+_cache_token_servicio: dict = {"access_token": None, "expira_en": 0.0}
+
+
 @lru_cache(maxsize=1)
 def _get_jwks_client(issuer: str) -> PyJWKClient:
     return PyJWKClient(f"{issuer}/protocol/openid-connect/certs")
 
-#Esta función verifica la autenticidad y vigencia del token y devuelve sus datos.
+
+# Esta función verifica la autenticidad y vigencia del token y devuelve sus datos.
 def validar_token(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
@@ -30,9 +37,7 @@ def validar_token(
         raise HTTPException(status_code=503, detail="M1 no configurado")
 
     try:
-        jwks_url = f"{KEYCLOAK_ISSUER}/protocol/openid-connect/certs"
-        jwks_client = PyJWKClient(jwks_url)
-
+        jwks_client = _get_jwks_client(KEYCLOAK_ISSUER)
         token = credentials.credentials
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
@@ -51,6 +56,15 @@ def validar_token(
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Token inválido")
 
+
+def validar_token_opcional(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+) -> Optional[dict]:
+    if credentials is None:
+        return None
+    return validar_token(credentials)
+
+
 def validar_cliente(payload: dict = Depends(validar_token)):
     # Obtiene los roles del usuario desde el JWT.
     roles = payload.get("realm_access", {}).get("roles", [])
@@ -63,6 +77,8 @@ def validar_cliente(payload: dict = Depends(validar_token)):
         )
 
     return payload
+
+
 def validar_conductor(payload: dict = Depends(validar_token)):
     roles = payload.get("realm_access", {}).get("roles", [])
     if "CONDUCTOR" not in roles:
@@ -72,11 +88,25 @@ def validar_conductor(payload: dict = Depends(validar_token)):
         )
     return payload
 
-def obtener_token_servicio():
+
+def validar_servicio(payload: dict = Depends(validar_token)):
+    roles = payload.get("realm_access", {}).get("roles", [])
+    if "SERVICIO" not in roles:
+        raise HTTPException(
+            status_code=403,
+            detail="Se requiere un token de servicio autorizado"
+        )
+    return payload
+
+
+def obtener_token_servicio() -> str:
     # Verifica que las credenciales estén configuradas.
-    if not all([KEYCLOAK_ISSUER, KEYCLOAK_CLIENT_ID,
-                KEYCLOAK_CLIENT_SECRET]):
+    if not all([KEYCLOAK_ISSUER, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET]):
         raise HTTPException(503, "M1 no configurado")
+
+    ahora = time.time()
+    if _cache_token_servicio["access_token"] and ahora < _cache_token_servicio["expira_en"]:
+        return _cache_token_servicio["access_token"]
 
     # Solicita un JWT propio de M5 mediante Client Credentials.
     try:
@@ -90,12 +120,17 @@ def obtener_token_servicio():
             timeout=5.0
         )
         respuesta.raise_for_status()
+        datos = respuesta.json()
 
-        # Recupera el token entregado por Keycloak.
-        return respuesta.json()["access_token"]
+        token = datos["access_token"]
+        expires_in = int(datos.get("expires_in", 60))
+        _cache_token_servicio["access_token"] = token
+        _cache_token_servicio["expira_en"] = ahora + max(expires_in - 10, 5)
+        return token
 
     except (httpx.HTTPError, KeyError, ValueError):
         raise HTTPException(503, "No se pudo obtener el token de M5")
+
 
 def validar_cliente_opcional(
     credentials: HTTPAuthorizationCredentials = Depends(security)

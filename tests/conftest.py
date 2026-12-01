@@ -25,7 +25,7 @@ def _fake_usuario_autenticado():
     return {
         "sub": "11111111-1111-1111-1111-111111111111",
         "email": "test@g13.local",
-        "realm_access": {"roles": ["CLIENTE", "CONDUCTOR"]},
+        "realm_access": {"roles": ["CLIENTE", "CONDUCTOR", "SERVICIO"]},
     }
 
 

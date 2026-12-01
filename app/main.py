@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
-from app.auth import validar_token, validar_cliente, validar_cliente_opcional, obtener_token_servicio
+
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,
@@ -32,7 +32,7 @@ from app.models.evento_notificacion import EventoNotificacion
 from app.routers import oferta, busqueda, trazabilidad
 
 # Autenticación y autorización mediante M1 (Keycloak).
-from app.auth import validar_cliente, obtener_token_servicio, validar_token
+from app.auth import validar_cliente, validar_servicio, obtener_token_servicio, validar_token
 from app.services.clientes import validar_estado_cuenta
 from app.services.estimacion import consultar_distancia, consultar_tarifa
 from app.services.busqueda import iniciar_busqueda
@@ -424,7 +424,7 @@ def crear_solicitud(
 def crear_solicitud_desde_reserva(
     datos: SolicitudDesdeReservaRequest,
     db: Session = Depends(obtener_db),
-    token_payload: dict = Depends(validar_token),
+    token_payload: dict = Depends(validar_servicio),
 ):
     reserva_id_str = str(datos.reserva_id)
 
