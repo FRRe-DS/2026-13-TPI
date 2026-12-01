@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: DS 2026 API - M5 Solicitud y Despacho
-  version: 1.5.3
+  version: 1.5.4
   description: |
-    Contratos del Grupo 4 y Grupo 13 para el módulo M5 (RF-5.1 a RF-5.9).
+    Contratos del Grupo 4 para el módulo M5 (RF-5.1 a RF-5.9).
     Las rutas de esta API se sirven desde M5. Los intercambios entre módulos
     se detallan en `x-integraciones` y en los esquemas correspondientes.
 
@@ -75,7 +75,7 @@ info:
     - **M6** recibe `POST /api/v1/trips` después de la asignación, con los
       nombres y formatos de su OpenAPI. M5 usa `solicitud_id` como `requestId`
       estable (idempotencia en M6), adapta sus campos internos al JSON de M6 y
-      mapea `AUTO` y `MOTO` a `CAR` y `MOTORCYCLE`. En viajes de una reserva de
+      envía `AUTO` y `MOTO` sin convertir sus valores. En viajes de una reserva de
       M9 envía además `reservationId`. M6 responde 201 (creado), 200 (ya existía
       con los mismos datos) o 409 (mismo `requestId` con datos distintos). La
       solicitud queda `asignada` mientras M6 gestiona `PENDING_ARRIVAL`,
@@ -132,7 +132,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TrayectoEstimacion"
+              $ref: '#/components/schemas/TrayectoEstimacion'
             example:
               origen_latitud: -27.451
               origen_longitud: -58.986
@@ -140,27 +140,27 @@ paths:
               destino_longitud: -58.975
               tipo_vehiculo: AUTO
       responses:
-        "200":
+        '200':
           description: Tarifa orientativa calculada por M7.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TarifaEstimada"
+                $ref: '#/components/schemas/TarifaEstimada'
               example:
                 moneda: ARS
                 total_estimado: 5700
                 distancia_estimada_km: 8.5
                 duracion_estimada_min: 15
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "422":
-          $ref: "#/components/responses/UnprocessableEntity"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /solicitudes:
     post:
@@ -176,13 +176,13 @@ paths:
       security:
         - bearerAuth: [CLIENTE]
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SolicitudInmediataCreate"
+              $ref: '#/components/schemas/SolicitudInmediataCreate'
             example:
               origen_latitud: -27.451
               origen_longitud: -58.986
@@ -190,26 +190,26 @@ paths:
               destino_longitud: -58.975
               tipo_vehiculo: AUTO
       responses:
-        "201":
-          $ref: "#/components/responses/SolicitudCreada"
-        "200":
+        '201':
+          $ref: '#/components/responses/SolicitudCreada'
+        '200':
           description: Reintento de la misma operación. Devuelve la solicitud existente.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Solicitud"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/CuentaClienteNoHabilitada"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+                $ref: '#/components/schemas/Solicitud'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/CuentaClienteNoHabilitada'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /solicitudes/desde-reserva:
     post:
@@ -233,7 +233,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SolicitudDesdeReservaCreate"
+              $ref: '#/components/schemas/SolicitudDesdeReservaCreate'
             example:
               reserva_id: 81d60c84-d9aa-4f34-9f97-a50a264d2154
               cliente_id: 1d4ed086-70cd-4ef8-a970-20270d7eab8a
@@ -243,16 +243,16 @@ paths:
               destino_longitud: -58.975
               tipo_vehiculo: AUTO
       responses:
-        "201":
+        '201':
           description: Solicitud registrada en pendiente para la reserva.
           headers:
             Location:
-              $ref: "#/components/headers/SolicitudLocation"
+              $ref: '#/components/headers/SolicitudLocation'
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: "#/components/schemas/ActivacionReserva"
+                  - $ref: '#/components/schemas/ActivacionReserva'
                   - type: object
                     properties:
                       estado:
@@ -262,32 +262,32 @@ paths:
                 reserva_id: 81d60c84-d9aa-4f34-9f97-a50a264d2154
                 solicitud_id: 129959d4-8c0a-44b3-a7d5-85971d487cd4
                 estado: pendiente
-        "200":
+        '200':
           description: Reserva ya activada. Devuelve el identificador y el estado actual de la solicitud.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActivacionReserva"
+                $ref: '#/components/schemas/ActivacionReserva'
               example:
                 reserva_id: 81d60c84-d9aa-4f34-9f97-a50a264d2154
                 solicitud_id: 129959d4-8c0a-44b3-a7d5-85971d487cd4
                 estado: buscando
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/CuentaClienteNoHabilitada"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/CuentaClienteNoHabilitada'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /solicitudes/{solicitud_id}:
     parameters:
-      - $ref: "#/components/parameters/SolicitudId"
+      - $ref: '#/components/parameters/SolicitudId'
     get:
       tags: [Solicitudes]
       operationId: obtenerSolicitud
@@ -298,22 +298,22 @@ paths:
         desde sus reservas. sin_disponibilidad indica que terminó la búsqueda
         sin asignación.
       responses:
-        "200":
+        '200':
           description: Estado actual de la solicitud.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Solicitud"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                $ref: '#/components/schemas/Solicitud'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /solicitudes/{solicitud_id}/cancelar:
     parameters:
-      - $ref: "#/components/parameters/SolicitudId"
+      - $ref: '#/components/parameters/SolicitudId'
     post:
       tags: [Solicitudes]
       operationId: cancelarSolicitud
@@ -330,58 +330,58 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CancelacionRequest"
+              $ref: '#/components/schemas/CancelacionRequest'
       responses:
-        "200":
+        '200':
           description: Solicitud cancelada.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: "#/components/schemas/Solicitud"
+                  - $ref: '#/components/schemas/Solicitud'
                   - type: object
                     properties:
                       estado:
                         type: string
                         enum: [cancelada]
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /solicitudes/{solicitud_id}/ofertas:
     parameters:
-      - $ref: "#/components/parameters/SolicitudId"
+      - $ref: '#/components/parameters/SolicitudId'
     get:
       tags: [Ofertas]
       operationId: listarOfertasSolicitud
       summary: Consultar ofertas de una solicitud
       description: RF-5.4 y RF-5.9. Acceso de operadores o servicios autorizados.
       responses:
-        "200":
+        '200':
           description: Ofertas generadas para la solicitud.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Oferta"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                  $ref: '#/components/schemas/Oferta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /conductores/{conductor_id}/ofertas:
     parameters:
-      - $ref: "#/components/parameters/ConductorId"
+      - $ref: '#/components/parameters/ConductorId'
     get:
       tags: [Ofertas]
       operationId: listarOfertasConductor
@@ -392,26 +392,26 @@ paths:
           in: query
           description: Filtra por el estado de la oferta.
           schema:
-            $ref: "#/components/schemas/EstadoOferta"
+            $ref: '#/components/schemas/EstadoOferta'
       responses:
-        "200":
+        '200':
           description: Ofertas dirigidas al conductor.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Oferta"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                  $ref: '#/components/schemas/Oferta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /ofertas/{oferta_id}/responder:
     parameters:
-      - $ref: "#/components/parameters/OfertaId"
+      - $ref: '#/components/parameters/OfertaId'
     post:
       tags: [Ofertas]
       operationId: responderOferta
@@ -434,14 +434,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RespuestaOfertaRequest"
+              $ref: '#/components/schemas/RespuestaOfertaRequest'
             example:
               solicitud_id: 1d4ed086-70cd-4ef8-a970-20270d7eab8a
               oferta_id: 3a994ed3-1cd9-4095-9c29-f846a72fb303
               conductor_id: 4c4157ea-d150-4807-8db5-9eeb52cf9591
               respuesta: aceptado
       responses:
-        "200":
+        '200':
           description: |
             Respuesta confirmada. En una aceptación el conductor quedó
             asignado. En un rechazo se registró la decisión. Una respuesta
@@ -449,7 +449,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ResultadoRespuestaOferta"
+                $ref: '#/components/schemas/ResultadoRespuestaOferta'
               examples:
                 registrada:
                   value:
@@ -457,44 +457,44 @@ paths:
                 repetida:
                   value:
                     repetida: true
-        "400":
+        '400':
           description: Datos inválidos o identificadores de oferta y solicitud que no coinciden.
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/Problema"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
+                $ref: '#/components/schemas/Problema'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
           description: El conductor no es el destinatario de la oferta o el llamador carece de permiso.
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/Problema"
-        "404":
+                $ref: '#/components/schemas/Problema'
+        '404':
           description: Oferta inexistente.
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/Problema"
-        "409":
+                $ref: '#/components/schemas/Problema'
+        '409':
           description: Solicitud no disponible para esta respuesta.
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ConflictoRespuestaOferta"
+                $ref: '#/components/schemas/ConflictoRespuestaOferta'
               example:
                 type: urn:m5:problema:solicitud-no-disponible
                 title: Solicitud no disponible
                 status: 409
                 codigo: solicitud_no_disponible
                 motivo: ya_asignada
-        "410":
+        '410':
           description: Oferta vencida, rechazada o cancelada sin un conflicto de solicitud aplicable.
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/OfertaNoVigente"
+                $ref: '#/components/schemas/OfertaNoVigente'
               example:
                 type: urn:m5:problema:oferta-no-vigente
                 title: Oferta no vigente
@@ -503,7 +503,7 @@ paths:
 
   /solicitudes/{solicitud_id}/historial:
     parameters:
-      - $ref: "#/components/parameters/SolicitudId"
+      - $ref: '#/components/parameters/SolicitudId'
     get:
       tags: [Auditoría]
       operationId: obtenerHistorialSolicitud
@@ -512,20 +512,20 @@ paths:
         RF-5.9. Devuelve los eventos registrados en orden cronológico.
         Acceso del cliente titular o de un operador o servicio autorizado.
       responses:
-        "200":
+        '200':
           description: Eventos registrados para la solicitud.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/EventoAuditoria"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                  $ref: '#/components/schemas/EventoAuditoria'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 # Intercambios entre M5 y los módulos que colaboran con el despacho.
 x-integraciones:
@@ -543,7 +543,7 @@ x-integraciones:
         M2 devuelve 404 si el perfil no existe. Si M5 no puede verificar el
         estado por un fallo de la dependencia, devuelve 503.
       respuesta:
-        $ref: "#/components/schemas/EstadoCuentaM2"
+        $ref: '#/components/schemas/EstadoCuentaM2'
   M3:
     fuente: Contrato M3-M5.md
     envio_ofertas:
@@ -555,7 +555,7 @@ x-integraciones:
         confirma la recepción con 200. Ante error o timeout, M5 repite el
         mismo envío y M3 deduplica por oferta_id. Método y ruta acordados con M3.
       cuerpo:
-        $ref: "#/components/schemas/LoteOfertasM3"
+        $ref: '#/components/schemas/LoteOfertasM3'
     respuesta_conductor:
       direccion: M3 a M5
       operationId: responderOferta
@@ -572,7 +572,7 @@ x-integraciones:
         ERROR_INTEGRACION y reintenta; la solicitud sigue `asignada`.
         El resto de la respuesta lo define M3.
       respuesta:
-        $ref: "#/components/schemas/EstadoConductorM3"
+        $ref: '#/components/schemas/EstadoConductorM3'
   M4:
     fuente: Contrato M4-M5.md (respuesta de M4)
     candidatos:
@@ -592,9 +592,9 @@ x-integraciones:
         el OpenAPI de M4. La respuesta usa conductores y distancia_origen_km
         según lo confirmado con M4.
       parametros_consulta:
-        $ref: "#/components/schemas/ConsultaCandidatosM4"
+        $ref: '#/components/schemas/ConsultaCandidatosM4'
       respuesta:
-        $ref: "#/components/schemas/ListaCandidatosM4"
+        $ref: '#/components/schemas/ListaCandidatosM4'
     reserva_conductor:
       direccion: M5 a M4
       metodo: POST
@@ -609,7 +609,7 @@ x-integraciones:
         la liberación, la reserva expira sola a los 10 minutos (TTL de M4).
         La ruta y la ubicación del conductor_id se cotejan con M4.
       datos:
-        $ref: "#/components/schemas/ReservaConductorM4"
+        $ref: '#/components/schemas/ReservaConductorM4'
     liberar_conductor:
       direccion: M5 a M4
       metodo: POST
@@ -626,7 +626,7 @@ x-integraciones:
         transporte responda con 2xx y, si falla, reintenta con la misma clave de
         idempotencia. Repetir la liberación no debe tener efectos adicionales.
       datos:
-        $ref: "#/components/schemas/LiberacionConductorM4"
+        $ref: '#/components/schemas/LiberacionConductorM4'
   M6:
     fuente: Propuesta de contrato a M6.md (OpenAPI de M6)
     crear_viaje:
@@ -652,9 +652,9 @@ x-integraciones:
         ERROR_INTEGRACION). También deben contemplarse los demás errores HTTP y
         las fallas de comunicación definidos en el OpenAPI de M6.
       cuerpo:
-        $ref: "#/components/schemas/CrearViajeM6Request"
+        $ref: '#/components/schemas/CrearViajeM6Request'
       respuesta:
-        $ref: "#/components/schemas/ViajeM6"
+        $ref: '#/components/schemas/ViajeM6'
       mapeo_campos:
         solicitud_id: requestId
         cliente_id: clientId
@@ -668,8 +668,8 @@ x-integraciones:
         reserva_id: reservationId
       mapeo_valores:
         tipo_vehiculo:
-          AUTO: CAR
-          MOTO: MOTORCYCLE
+          AUTO: AUTO
+          MOTO: MOTO
     evento_cancelacion:
       direccion: M6 a RabbitMQ a M5
       mecanismo: RabbitMQ (sin endpoint HTTP en M5)
@@ -679,8 +679,10 @@ x-integraciones:
         consume. Se alinea con RNF-10 (mensajería) y RNF-09 (idempotencia).
 
         Configuración confirmada por M6: exchange `m6.events` (tipo topic,
-        duradero), cola `m5.trips` duradera, binding a `trip.cancelled` y
-        mensajes persistentes. Se pueden agregar otros bindings según necesidad.
+        duradero), binding a `trip.cancelled` y mensajes persistentes. M5 declara
+        su propia cola duradera y su binding. El nombre de referencia es
+        `m5.trips`; G13 utiliza `m5.g13.trip.cancelled`. Si conviven
+        implementaciones, cada una usa una cola distinta.
         Para decidir el redespacho se consultan requiresRedispatch y cancelledBy.
 
         Comportamiento de M5:
@@ -700,10 +702,12 @@ x-integraciones:
       durable: true
       routing_key: trip.cancelled
       cola: m5.trips
+      cola_g13: m5.g13.trip.cancelled
+      cola_declarada_por: M5
       cola_durable: true
       mensajes_persistentes: true
       mensaje:
-        $ref: "#/components/schemas/TripCancelledEvent"
+        $ref: '#/components/schemas/TripCancelledEvent'
   M7:
     fuente: Propuesta de contrato a M7.md
     estimacion:
@@ -718,9 +722,9 @@ x-integraciones:
         La ruta, el permiso y la codificación auto/moto provienen del
         prototipo. M5 toma moneda y desglose.total de la respuesta.
       cuerpo:
-        $ref: "#/components/schemas/SolicitudEstimacionM7"
+        $ref: '#/components/schemas/SolicitudEstimacionM7'
       respuesta:
-        $ref: "#/components/schemas/ResultadoEstimacionM7"
+        $ref: '#/components/schemas/ResultadoEstimacionM7'
   M8:
     fuente: M8-openapi.yml (contrato común de M8, Grupos 7 y 10) y acuerdos posteriores con M8
     informar_hito:
@@ -774,9 +778,9 @@ x-integraciones:
         requieren corrección. M5 puede enviar `X-Request-Id` (1 a 128
         caracteres: letras, números, `.`, `_`, `-`) para correlacionar.
       cuerpo:
-        $ref: "#/components/schemas/EventoM8Request"
+        $ref: '#/components/schemas/EventoM8Request'
       respuesta_202:
-        $ref: "#/components/schemas/EventoM8Recibido"
+        $ref: '#/components/schemas/EventoM8Recibido'
       respuestas_error: [400, 401, 403, 413, 415, 422, 500, 503]
       mapeo_campos:
         solicitud_id: solicitudId
@@ -790,7 +794,7 @@ x-integraciones:
         tarifa_estimada.total_estimado: detalle.importe.monto
         tarifa_estimada.moneda: detalle.importe.moneda
       mapeo_valores:
-        tipoVehiculo: "AUTO y MOTO se envían igual (M8 usa AUTO | MOTO)"
+        tipoVehiculo: 'AUTO y MOTO se envían igual (M8 usa AUTO | MOTO)'
         origen: 'siempre "M5"'
       acuerdos_con_m8:
         - |
@@ -859,20 +863,20 @@ components:
       in: path
       required: true
       schema:
-        $ref: "#/components/schemas/Identificador"
+        $ref: '#/components/schemas/Identificador'
     OfertaId:
       name: oferta_id
       in: path
       required: true
       schema:
-        $ref: "#/components/schemas/Identificador"
+        $ref: '#/components/schemas/Identificador'
     ConductorId:
       name: conductor_id
       in: path
       required: true
       description: UUID del conductor compartido entre M3, M4 y M5.
       schema:
-        $ref: "#/components/schemas/Identificador"
+        $ref: '#/components/schemas/Identificador'
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -895,12 +899,12 @@ components:
       description: Solicitud registrada en pendiente.
       headers:
         Location:
-          $ref: "#/components/headers/SolicitudLocation"
+          $ref: '#/components/headers/SolicitudLocation'
       content:
         application/json:
           schema:
             allOf:
-              - $ref: "#/components/schemas/Solicitud"
+              - $ref: '#/components/schemas/Solicitud'
               - type: object
                 properties:
                   estado:
@@ -911,49 +915,49 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     Unauthorized:
       description: JWT ausente o inválido.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     Forbidden:
       description: La identidad autenticada carece de permiso.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     NotFound:
       description: Recurso inexistente.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     Conflict:
       description: Conflicto de estado o idempotencia.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     UnprocessableEntity:
       description: Los datos incumplen una regla de negocio.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     CuentaClienteNoHabilitada:
       description: M2 informa que el cliente está BLOQUEADO o que su perfil no existe.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
     ServiceUnavailable:
       description: Dependencia necesaria para la operación temporalmente no disponible.
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problema"
+            $ref: '#/components/schemas/Problema'
   schemas:
     Identificador:
       type: string
@@ -963,7 +967,7 @@ components:
       required: [clienteId, estado, bloqueosVigentes]
       properties:
         clienteId:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         estado:
           type: string
           enum: [ACTIVO, BLOQUEADO]
@@ -995,72 +999,58 @@ components:
         - tipo_vehiculo
       properties:
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destino_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destino_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
-          $ref: "#/components/schemas/TipoVehiculo"
+          $ref: '#/components/schemas/TipoVehiculo'
     TrayectoEstimacion:
       type: object
       additionalProperties: false
-      required:
-        [
-          origen_latitud,
-          origen_longitud,
-          destino_latitud,
-          destino_longitud,
-          tipo_vehiculo,
-        ]
+      required: [origen_latitud, origen_longitud, destino_latitud, destino_longitud, tipo_vehiculo]
       properties:
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destino_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destino_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
-          $ref: "#/components/schemas/TipoVehiculo"
+          $ref: '#/components/schemas/TipoVehiculo'
     DatosTrayectoCliente:
       allOf:
-        - $ref: "#/components/schemas/Trayecto"
+        - $ref: '#/components/schemas/Trayecto'
         - type: object
           required: [cliente_id]
           properties:
             cliente_id:
               allOf:
-                - $ref: "#/components/schemas/Identificador"
+                - $ref: '#/components/schemas/Identificador'
               description: UUID del perfil de cliente administrado por M2.
     SolicitudInmediataCreate:
       type: object
       additionalProperties: false
-      required:
-        [
-          origen_latitud,
-          origen_longitud,
-          destino_latitud,
-          destino_longitud,
-          tipo_vehiculo,
-        ]
+      required: [origen_latitud, origen_longitud, destino_latitud, destino_longitud, tipo_vehiculo]
       properties:
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destino_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destino_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
-          $ref: "#/components/schemas/TipoVehiculo"
+          $ref: '#/components/schemas/TipoVehiculo'
         cliente_id:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Campo opcional de compatibilidad. Si se envía, debe coincidir con el sub del JWT de cliente.
     SolicitudDesdeReservaCreate:
       description: Cuerpo para la activación de una reserva vigente por M9.
@@ -1076,19 +1066,19 @@ components:
         - tipo_vehiculo
       properties:
         reserva_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         cliente_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destino_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destino_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
-          $ref: "#/components/schemas/TipoVehiculo"
+          $ref: '#/components/schemas/TipoVehiculo'
         tarifa_estimada:
           type: object
           additionalProperties: false
@@ -1096,7 +1086,7 @@ components:
           description: Importe orientativo opcional de la reserva calculado por M7 y enviado por M9. Su ausencia no impide el despacho.
           properties:
             moneda:
-              $ref: "#/components/schemas/Moneda"
+              $ref: '#/components/schemas/Moneda'
             total_estimado:
               type: number
               minimum: 0
@@ -1106,12 +1096,12 @@ components:
       required: [reserva_id, solicitud_id, estado]
       properties:
         reserva_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         solicitud_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         estado:
           allOf:
-            - $ref: "#/components/schemas/EstadoSolicitud"
+            - $ref: '#/components/schemas/EstadoSolicitud'
           description: Estado de la solicitud de despacho gestionada por M5.
     EstadoSolicitud:
       type: string
@@ -1141,25 +1131,25 @@ components:
         o cancelación.
     Solicitud:
       allOf:
-        - $ref: "#/components/schemas/DatosTrayectoCliente"
+        - $ref: '#/components/schemas/DatosTrayectoCliente'
         - type: object
           required: [solicitud_id, estado, creada_en]
           properties:
             solicitud_id:
-              $ref: "#/components/schemas/Identificador"
+              $ref: '#/components/schemas/Identificador'
             nombre_cliente:
               type: string
               minLength: 1
               description: Nombre del cliente si está disponible en la solicitud.
             estado:
-              $ref: "#/components/schemas/EstadoSolicitud"
+              $ref: '#/components/schemas/EstadoSolicitud'
             estado_busqueda:
               allOf:
-                - $ref: "#/components/schemas/EstadoBusqueda"
+                - $ref: '#/components/schemas/EstadoBusqueda'
               description: Se informa a partir del inicio del despacho.
             conductor_id:
               allOf:
-                - $ref: "#/components/schemas/Identificador"
+                - $ref: '#/components/schemas/Identificador'
               description: UUID del conductor que ganó la asignación.
             nombre_conductor:
               type: string
@@ -1167,15 +1157,15 @@ components:
               description: Nombre del conductor asignado cuando M3 lo informa.
             reserva_id:
               allOf:
-                - $ref: "#/components/schemas/Identificador"
+                - $ref: '#/components/schemas/Identificador'
               description: Se informa en solicitudes activadas desde una reserva de M9. M5 lo envía a M6 como reservationId.
             tarifa_estimada:
               allOf:
-                - $ref: "#/components/schemas/ImporteEstimado"
+                - $ref: '#/components/schemas/ImporteEstimado'
               description: Importe orientativo cuando M9 lo informa en la activación.
             viaje_id:
               allOf:
-                - $ref: "#/components/schemas/Identificador"
+                - $ref: '#/components/schemas/Identificador'
               description: Se informa cuando M6 confirma el alta del viaje (201 o 200). Es el `id` del viaje en M6.
             creada_en:
               type: string
@@ -1194,25 +1184,24 @@ components:
       format: date-time
       pattern: '(?:Z|\+00:00)$'
       description: Marca ISO 8601 en UTC a los 30 segundos de la emisión.
-      example: "2026-11-07T23:00:30Z"
+      example: '2026-11-07T23:00:30Z'
     Oferta:
       type: object
-      required:
-        [oferta_id, solicitud_id, conductor_id, estado, creada_en, vence_en]
+      required: [oferta_id, solicitud_id, conductor_id, estado, creada_en, vence_en]
       properties:
         oferta_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         solicitud_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         conductor_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         estado:
-          $ref: "#/components/schemas/EstadoOferta"
+          $ref: '#/components/schemas/EstadoOferta'
         creada_en:
           type: string
           format: date-time
         vence_en:
-          $ref: "#/components/schemas/VencimientoOferta"
+          $ref: '#/components/schemas/VencimientoOferta'
         respondida_en:
           type: string
           format: date-time
@@ -1234,17 +1223,17 @@ components:
         - vence_en
       properties:
         solicitud_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destino_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destino_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
-          $ref: "#/components/schemas/TipoVehiculo"
+          $ref: '#/components/schemas/TipoVehiculo'
         ofertas:
           type: array
           minItems: 1
@@ -1254,11 +1243,11 @@ components:
             required: [oferta_id, conductor_id]
             properties:
               oferta_id:
-                $ref: "#/components/schemas/Identificador"
+                $ref: '#/components/schemas/Identificador'
               conductor_id:
-                $ref: "#/components/schemas/Identificador"
+                $ref: '#/components/schemas/Identificador'
         vence_en:
-          $ref: "#/components/schemas/VencimientoOferta"
+          $ref: '#/components/schemas/VencimientoOferta'
     RespuestaOfertaRequest:
       type: object
       additionalProperties: false
@@ -1266,15 +1255,15 @@ components:
       properties:
         solicitud_id:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Debe corresponder a la solicitud asociada a la oferta.
         oferta_id:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Debe coincidir con el UUID de oferta de la URL.
         conductor_id:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: UUID del conductor que responde, informado por M3.
         respuesta:
           type: string
@@ -1293,9 +1282,9 @@ components:
       required: [origen_latitud, origen_longitud, tipo_vehiculo]
       properties:
         origen_latitud:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         origen_longitud:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         tipo_vehiculo:
           type: string
           minLength: 1
@@ -1310,7 +1299,7 @@ components:
       properties:
         usuarioId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: UUID del cliente (compartido con M2) o del conductor (compartido con M3). Ver x-integraciones.M8.
         rol:
           type: string
@@ -1362,7 +1351,7 @@ components:
               minimum: 0
             moneda:
               type: string
-              pattern: "^[A-Z]{3}$"
+              pattern: '^[A-Z]{3}$'
               description: Código ISO 4217.
     EventoM8Request:
       description: |
@@ -1375,17 +1364,11 @@ components:
       properties:
         eventoId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: UUID aleatorio generado por M5. Clave de idempotencia; en un reintento se reenvía el mismo.
         tipo:
           type: string
-          enum:
-            [
-              VIAJE_SOLICITADO,
-              VIAJE_ASIGNADO,
-              SOLICITUD_CANCELADA,
-              BUSQUEDA_SIN_CONDUCTOR,
-            ]
+          enum: [VIAJE_SOLICITADO, VIAJE_ASIGNADO, SOLICITUD_CANCELADA, BUSQUEDA_SIN_CONDUCTOR]
         origen:
           type: string
           enum: [M5]
@@ -1394,29 +1377,29 @@ components:
           format: date-time
         solicitudId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: solicitud_id de M5. Existe desde el alta y es previo al viaje. M5 lo envía en todos sus eventos.
         viajeId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Id del viaje asignado por M6. Solo cuando el viaje ya existe; entonces va junto con solicitudId.
         reservaId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Solo si la solicitud proviene de una reserva de M9.
         destinatarios:
           type: array
           minItems: 1
           maxItems: 2
           items:
-            $ref: "#/components/schemas/DestinatarioM8"
+            $ref: '#/components/schemas/DestinatarioM8'
         detalle:
-          $ref: "#/components/schemas/DetalleEventoM8"
+          $ref: '#/components/schemas/DetalleEventoM8'
       example:
         eventoId: 7b6e2f10-3c1d-4a8e-9f55-1d2c3b4a5e01
         tipo: VIAJE_ASIGNADO
         origen: M5
-        ocurridoEn: "2026-11-22T15:30:00Z"
+        ocurridoEn: '2026-11-22T15:30:00Z'
         solicitudId: 550e8400-e29b-41d4-a716-446655440000
         destinatarios:
           - usuarioId: a3e4d8c2-75b1-4f92-8b12-456789abcdef
@@ -1434,7 +1417,7 @@ components:
       required: [eventoId, recibidoEn]
       properties:
         eventoId:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         recibidoEn:
           type: string
           format: date-time
@@ -1451,7 +1434,7 @@ components:
             properties:
               conductor_id:
                 allOf:
-                  - $ref: "#/components/schemas/Identificador"
+                  - $ref: '#/components/schemas/Identificador'
                 description: Mismo UUID que utiliza M3 para el conductor.
               distancia_origen_km:
                 type: number
@@ -1466,7 +1449,7 @@ components:
       required: [conductor_id]
       properties:
         conductor_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
     LiberacionConductorM4:
       description: |
         Mensaje genérico e idempotente, sin motivo. Incluye conductor_id y
@@ -1476,9 +1459,9 @@ components:
       required: [conductor_id, solicitud_id]
       properties:
         conductor_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         solicitud_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
     CancelacionRequest:
       type: object
       additionalProperties: false
@@ -1491,11 +1474,11 @@ components:
       required: [id, solicitud_id, tipo, fecha]
       properties:
         id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         solicitud_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         oferta_id:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         tipo:
           type: string
           enum:
@@ -1536,17 +1519,10 @@ components:
       required: [moneda, desglose]
       properties:
         moneda:
-          $ref: "#/components/schemas/Moneda"
+          $ref: '#/components/schemas/Moneda'
         desglose:
           type: object
-          required:
-            [
-              tarifa_base,
-              cargo_distancia,
-              cargo_tiempo,
-              multiplicador_demanda,
-              total,
-            ]
+          required: [tarifa_base, cargo_distancia, cargo_tiempo, multiplicador_demanda, total]
           properties:
             tarifa_base:
               type: number
@@ -1567,14 +1543,14 @@ components:
       required: [moneda, total_estimado]
       properties:
         moneda:
-          $ref: "#/components/schemas/Moneda"
+          $ref: '#/components/schemas/Moneda'
         total_estimado:
           type: number
           minimum: 0
           description: Importe orientativo calculado por M7.
     TarifaEstimada:
       allOf:
-        - $ref: "#/components/schemas/ImporteEstimado"
+        - $ref: '#/components/schemas/ImporteEstimado'
         - type: object
           required: [distancia_estimada_km, duracion_estimada_min]
           properties:
@@ -1600,15 +1576,15 @@ components:
       properties:
         id_vehiculo_activo:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: |
             Vehículo activo del conductor. M5 lo envía a M6 como vehicleId.
             Debe ser compatible con M6 y estable durante la asignación;
             se verifica en las pruebas de integración.
     TipoVehiculoM6:
       type: string
-      enum: [CAR, MOTORCYCLE]
-      description: Codificación de M6. M5 convierte AUTO en CAR y MOTO en MOTORCYCLE.
+      enum: [AUTO, MOTO]
+      description: Codificación de M6. M5 envía AUTO y MOTO sin conversión.
     EstadoViajeM6:
       type: string
       enum: [PENDING_ARRIVAL, DRIVER_ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED]
@@ -1633,40 +1609,40 @@ components:
       properties:
         requestId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador de la solicitud de viaje (solicitud_id de M5). Clave de idempotencia en M6.
         clientId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador del cliente (cliente_id).
         driverId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador del conductor ganador (conductor_id).
         vehicleId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Vehículo activo del conductor, obtenido de M3 (id_vehiculo_activo).
         vehicleType:
-          $ref: "#/components/schemas/TipoVehiculoM6"
+          $ref: '#/components/schemas/TipoVehiculoM6'
         originLatitude:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         originLongitude:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         destinationLatitude:
-          $ref: "#/components/schemas/Latitud"
+          $ref: '#/components/schemas/Latitud'
         destinationLongitude:
-          $ref: "#/components/schemas/Longitud"
+          $ref: '#/components/schemas/Longitud'
         reservationId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Opcional. Solo cuando el viaje proviene de una reserva (M9); equivale a reserva_id.
       example:
         requestId: 550e8400-e29b-41d4-a716-446655440000
         clientId: a3e4d8c2-75b1-4f92-8b12-456789abcdef
         driverId: b4f5e9d3-86c2-4a13-9c23-567890abcdef
         vehicleId: c5a6f0e4-97d3-4b24-8d34-678901abcdef
-        vehicleType: CAR
+        vehicleType: AUTO
         originLatitude: -27.4512
         originLongitude: -58.9866
         destinationLatitude: -27.4601
@@ -1681,39 +1657,30 @@ components:
       properties:
         id:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador del viaje. M5 lo guarda como viaje_id.
         requestId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador de la solicitud que originó el viaje.
         state:
-          $ref: "#/components/schemas/EstadoViajeM6"
+          $ref: '#/components/schemas/EstadoViajeM6'
     TripCancelledPayload:
       type: object
-      required:
-        [
-          requestId,
-          clientId,
-          driverId,
-          cancelledBy,
-          reason,
-          previousState,
-          requiresRedispatch,
-        ]
+      required: [requestId, clientId, driverId, cancelledBy, reason, previousState, requiresRedispatch, secondsSinceCreation]
       properties:
         requestId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Solicitud de M5 que originó el viaje.
         clientId:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         driverId:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         cancelledBy:
           type: string
-          enum: [CLIENT, DRIVER]
-          description: Quién canceló. Valores a cotejar con el OpenAPI de M6.
+          enum: [CLIENT, DRIVER, OPERATOR]
+          description: Quién canceló, según el OpenAPI de M6.
         reason:
           type: string
           description: |
@@ -1721,7 +1688,7 @@ components:
             CLIENT_NO_SHOW. Con CLIENT_NO_SHOW no corresponde redespachar.
             Lista completa según el OpenAPI de M6.
         previousState:
-          $ref: "#/components/schemas/EstadoViajeM6"
+          $ref: '#/components/schemas/EstadoViajeM6'
         requiresRedispatch:
           type: boolean
           description: |
@@ -1735,14 +1702,15 @@ components:
     TripCancelledEvent:
       description: |
         Evento publicado por M6 en el exchange m6.events con routing key
-        trip.cancelled y cola durable m5.trips. Estructura EventEnvelope + TripCancelledPayload del
+        trip.cancelled. M5 declara su cola duradera (m5.trips como nombre de
+        referencia; G13 utiliza m5.g13.trip.cancelled). Estructura EventEnvelope + TripCancelledPayload del
         OpenAPI de M6. M5 deduplica por eventId.
       type: object
       required: [eventId, eventType, eventVersion, occurredAt, tripId, payload]
       properties:
         eventId:
           allOf:
-            - $ref: "#/components/schemas/Identificador"
+            - $ref: '#/components/schemas/Identificador'
           description: Identificador único del evento. Clave de deduplicación en M5.
         eventType:
           type: string
@@ -1754,14 +1722,14 @@ components:
           type: string
           format: date-time
         tripId:
-          $ref: "#/components/schemas/Identificador"
+          $ref: '#/components/schemas/Identificador'
         payload:
-          $ref: "#/components/schemas/TripCancelledPayload"
+          $ref: '#/components/schemas/TripCancelledPayload'
       example:
         eventId: 0d0a1ec7-4577-4f76-aad9-13d6eb834001
         eventType: TripCancelled
         eventVersion: 1
-        occurredAt: "2026-11-21T19:00:00Z"
+        occurredAt: '2026-11-21T19:00:00Z'
         tripId: 2c1327e0-3b45-45e2-930c-20c40a9b5004
         payload:
           requestId: f7a1b9d0-6e32-4c50-91bb-205c9168a111
@@ -1792,7 +1760,7 @@ components:
           format: uri-reference
     ConflictoRespuestaOferta:
       allOf:
-        - $ref: "#/components/schemas/Problema"
+        - $ref: '#/components/schemas/Problema'
         - type: object
           required: [codigo, motivo]
           properties:
@@ -1811,7 +1779,7 @@ components:
                 ya_aceptada indica que el ganador intentó rechazar la misma oferta.
     OfertaNoVigente:
       allOf:
-        - $ref: "#/components/schemas/Problema"
+        - $ref: '#/components/schemas/Problema'
         - type: object
           required: [codigo]
           properties:
