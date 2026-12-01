@@ -17,7 +17,7 @@ from app.schemas.oferta import (
 )
 from app.services.asignacion import procesar_respuesta_oferta
 from app.services.ofertas_service import procesar_ofertas_vencidas
-from app.auth import validar_token
+from app.auth import validar_servicio, validar_token
 router = APIRouter(tags=["Ofertas"])
 
 
@@ -127,7 +127,7 @@ def responder_oferta(
     oferta_id: str,
     body: RespuestaOfertaRequest,
     db: Session = Depends(obtener_db),
-    token_payload: dict = Depends(validar_token),
+    token_payload: dict = Depends(validar_servicio),
 ):
     if oferta_id != body.oferta_id:
         raise HTTPException(
