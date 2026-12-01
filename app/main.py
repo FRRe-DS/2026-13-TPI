@@ -116,6 +116,7 @@ def readiness_check(db: Session = Depends(obtener_db)):
 
 app.include_router(oferta.router, prefix="/api/v1")
 app.include_router(busqueda.router, prefix="/api/v1")
+app.include_router(trazabilidad.router, prefix="/api/v1")
 
 
 class SolicitudViaje(BaseModel):
