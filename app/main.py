@@ -292,7 +292,7 @@ def crear_solicitud(
     idempotency_key: Optional[str] = Header(
         None, alias="Idempotency-Key"
     ),
-    db: Session = Depends(obtener_db),
+    db: Session = Depends(obtener_db, scope="function"),
     cliente: dict = Depends(validar_cliente)
 ):
     # Valida la clave de idempotencia según el contrato.
