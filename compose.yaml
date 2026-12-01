@@ -22,8 +22,31 @@ services:
     image: redis:7-alpine
     container_name: m5_redis
     restart: unless-stopped
+
     ports:
       - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: m5_rabbitmq
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-m5}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Configurar RABBITMQ_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   api:
     build: .
@@ -45,9 +68,13 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
 
-      # Configuracion de Redis
+      # Configuración de Redis
       REDIS_HOST: redis
       REDIS_PORT: 6379
+
+      # Configuración de RabbitMQ
+      RABBITMQ_URL: ${RABBITMQ_URL:-}
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-m5.g13.trip.cancelled}
 
       # M1 - Autenticación
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
@@ -59,6 +86,7 @@ services:
       M2_URL: ${M2_URL:-}
       M3_URL: ${M3_URL:-}
       M4_URL: ${M4_URL:-}
+      M6_URL: ${M6_URL:-}
       M7_URL: ${M7_URL:-}
       M8_URL: ${M8_URL:-}
 
@@ -76,5 +104,7 @@ services:
   #     KEYCLOAK_ADMIN_PASSWORD: ds2026
   #   ports:
   #     - "8080:8080"
+
 volumes:
   mysql_data:
+  rabbitmq_data:

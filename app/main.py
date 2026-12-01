@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
 import logging
+import os
+from threading import Event, Thread
 
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
@@ -34,6 +36,9 @@ from app.auth import validar_cliente, obtener_token_servicio, validar_token
 from app.services.clientes import validar_estado_cuenta
 from app.services.estimacion import consultar_distancia, consultar_tarifa
 from app.services.busqueda import iniciar_busqueda
+from app.services.asignacion import reintentar_viajes_pendientes
+from app.services.consumidor_m6 import consumir_eventos_m6
+from app.services.eventos_m6 import procesar_cancelacion_m6
 from app.services.notificaciones import (
     construir_evento_viaje_solicitado,
     procesar_evento,
@@ -56,18 +61,46 @@ async def tarea_notificaciones():
         await asyncio.to_thread(
             reintentar_eventos_pendientes
         )
+async def tarea_viajes_m6():
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(reintentar_viajes_pendientes)
+        except Exception:
+            logger.exception("Error en recuperación de viajes M6")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
     # Inicia la tarea cuando arranca la API.
     tarea = asyncio.create_task(tarea_notificaciones())
+    tarea_m6 = asyncio.create_task(tarea_viajes_m6())
+    detener = Event()
+    consumidor = None
+    if os.getenv("RABBITMQ_URL"):
+        consumidor = Thread(
+            target=consumir_eventos_m6,
+            args=(detener, procesar_cancelacion_m6),
+            daemon=True,
+            name="consumidor-m6",
+        )
+        consumidor.start()
 
     try:
         yield
 
     finally:
         # Detiene la tarea periódica al cerrar la API.
+        detener.set()
+        if consumidor is not None:
+            await asyncio.to_thread(consumidor.join, 10)
+            if consumidor.is_alive():
+                logger.warning("Consumidor M6 no terminó dentro del plazo")
         tarea.cancel()
+        tarea_m6.cancel()
+        with suppress(asyncio.CancelledError):
+            await tarea_m6
 
         with suppress(asyncio.CancelledError):
             await tarea

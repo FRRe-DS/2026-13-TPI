@@ -8,6 +8,12 @@ from app.models.despacho import HistorialDespacho
 from app.models.oferta import Oferta
 from app.models.solicitud import Solicitud
 from app.schemas.oferta import RespuestaOfertaRequest, ResultadoRespuestaOferta
+import logging
+import os
+from app.database import SessionLocal
+
+from app.auth import obtener_token_servicio
+from app.services import clientes_m3, clientes_m6
 
 from app.observability.metricas import (
     registrar_oferta_finalizada,
@@ -28,6 +34,7 @@ from app.cache.redis_client import (
     oferta_sigue_vigente_en_cache,
 )
 
+logger = logging.getLogger(__name__)
 # Estados de solicitud en los que se puede responder una oferta
 _ESTADOS_ACTIVOS = {"pendiente", "buscando"}
 
@@ -152,6 +159,86 @@ def procesar_respuesta_oferta(
         return _aceptar(db, oferta, solicitud, ahora)
     return _rechazar(db, oferta, solicitud, ahora)
 
+def registrar_viaje_m6(
+    db: Session,
+    solicitud: Solicitud,
+) -> None:
+    """Registra en M6 el viaje de una solicitud asignada."""
+
+    # Evita registrar nuevamente un viaje ya confirmado.
+    if not os.getenv("M6_URL") or solicitud.estado != "asignada" or solicitud.viaje_id is not None:
+        return
+
+    solicitud_id = str(solicitud.solicitud_id)
+
+    try:
+        # Obtiene el token de servicio de M5.
+        token = obtener_token_servicio()
+
+        # Serializa la preparación del cuerpo entre trabajadores.
+        solicitud = db.execute(
+            select(Solicitud).where(Solicitud.solicitud_id == solicitud_id)
+            .with_for_update().execution_options(populate_existing=True)
+        ).scalar_one()
+        if solicitud.estado != "asignada" or solicitud.viaje_id is not None:
+            db.rollback()
+            return
+        cuerpo = solicitud.cuerpo_viaje_m6
+        if cuerpo is None:
+            # Consulta el vehículo activo del conductor ganador.
+            vehiculo_id = clientes_m3.obtener_vehiculo_activo(
+                solicitud.conductor_id,
+                token,
+            )
+
+            # Construye el cuerpo según el contrato de M6 v2.0.0.
+            cuerpo = {
+                "requestId": solicitud_id,
+                "clientId": solicitud.cliente_id,
+                "driverId": solicitud.conductor_id,
+                "vehicleId": vehiculo_id,
+                "vehicleType": solicitud.tipo_vehiculo,
+                "originLatitude": solicitud.origen_latitud,
+                "originLongitude": solicitud.origen_longitud,
+                "destinationLatitude": solicitud.destino_latitud,
+                "destinationLongitude": solicitud.destino_longitud,
+            }
+
+            # Incluye la reserva si corresponde.
+            if solicitud.reserva_id is not None:
+                cuerpo["reservationId"] = solicitud.reserva_id
+
+            solicitud.cuerpo_viaje_m6 = cuerpo
+        # Guarda el cuerpo antes de enviar: un reinicio no lo modifica.
+        db.commit()
+
+        # Registra el viaje en M6.
+        viaje_id = clientes_m6.crear_viaje(cuerpo, token)
+
+        # Persiste el identificador devuelto por M6.
+        solicitud.viaje_id = viaje_id
+        db.commit()
+
+        logger.info(
+            "Viaje registrado en M6: solicitud_id=%s viaje_id=%s",
+            solicitud_id,
+            viaje_id,
+        )
+
+    except (
+        HTTPException,
+        clientes_m3.ErrorIntegracionM3,
+        clientes_m6.ErrorIntegracionM6,
+    ) as error:
+
+        db.rollback()
+
+        logger.error(
+            "Error al registrar viaje en M6: solicitud_id=%s error=%s",
+            solicitud_id,
+            error,
+        )
+
 def _aceptar(
     db: Session,
     oferta: Oferta,
@@ -263,7 +350,9 @@ def _aceptar(
     registrar_oferta_finalizada("aceptada")
     if hermanas_canceladas > 0:
         registrar_oferta_finalizada("cancelada", cantidad=hermanas_canceladas)
-
+    # Registra el viaje después de confirmar la asignación.
+    db.refresh(solicitud)
+    registrar_viaje_m6(db, solicitud)
     return ResultadoRespuestaOferta(repetida=False)
 
 def _rechazar(
@@ -283,6 +372,7 @@ def _rechazar(
         .values(estado="rechazada", respondida_en=ahora)
         .execution_options(synchronize_session=False)
     )
+
     if r_oferta.rowcount != 1:
         db.rollback()
         raise HTTPException(
@@ -301,7 +391,7 @@ def _rechazar(
         estado_nuevo=solicitud.estado,
     ))
 
-    # RF-5.9: registrar el rechazo de la oferta
+    # RF-5.9: registrar el rechazo de la oferta.
     registrar_evento_rechazo(
         db,
         solicitud_id=solicitud.solicitud_id,
@@ -312,8 +402,28 @@ def _rechazar(
     )
 
     oferta_id = str(oferta.oferta_id)
-
     db.commit()
+
+    # Invalidar la caché y registrar la métrica de rechazo.
     invalidar_oferta_en_cache(oferta_id)
     registrar_oferta_finalizada("rechazada")
+
     return ResultadoRespuestaOferta(repetida=False)
+
+def reintentar_viajes_pendientes():
+    """Recupera solicitudes asignadas sin viaje confirmado."""
+    if not os.getenv("M6_URL"):
+        return
+    with SessionLocal() as db:
+        ids = list(db.scalars(select(Solicitud.solicitud_id).where(
+            Solicitud.estado == "asignada", Solicitud.viaje_id.is_(None)
+        )))
+    for solicitud_id in ids:
+        with SessionLocal() as db:
+            try:
+                solicitud = db.get(Solicitud, solicitud_id)
+                if solicitud is not None:
+                    registrar_viaje_m6(db, solicitud)
+            except Exception:
+                db.rollback()
+                logger.exception("Error recuperando viaje: solicitud_id=%s", solicitud_id)

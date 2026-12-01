@@ -1,8 +1,7 @@
-
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import DateTime, Float, String, UniqueConstraint
+from sqlalchemy import DateTime, Float, String, UniqueConstraint, JSON
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -13,7 +12,7 @@ class Base(DeclarativeBase):
 class Solicitud(Base):
     __tablename__ = "solicitudes"
 
-    # Evita solicitudes inmediatas duplicadas para un mismo cliente.
+    # Evita solicitudes inmediatas duplicadas.
     __table_args__ = (
         UniqueConstraint(
             "cliente_id",
@@ -26,17 +25,16 @@ class Solicitud(Base):
         String(36), primary_key=True, default=lambda: str(uuid4())
     )
 
-    # Idempotencia del RF-5.1 (solicitud inmediata).
+    # Idempotencia del RF-5.1.
     idempotency_key: Mapped[str | None] = mapped_column(
         String(128), nullable=True
     )
 
-    # Guarda una huella de los datos originales de la petición.
     request_hash: Mapped[str | None] = mapped_column(
         String(64), nullable=True
     )
 
-    # Idempotencia del RF-5.2 (solicitud desde reserva).
+    # Idempotencia del RF-5.2.
     reserva_id: Mapped[str | None] = mapped_column(
         String(36), unique=True, nullable=True
     )
@@ -45,7 +43,6 @@ class Solicitud(Base):
         String(36), nullable=True
     )
 
-    # Correo del cliente utilizado para las notificaciones.
     cliente_email: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )
@@ -58,7 +55,7 @@ class Solicitud(Base):
 
     tipo_vehiculo: Mapped[str] = mapped_column(String(20))
 
-    # Estados: pendiente | buscando | asignada | cancelada | sin_disponibilidad
+    # Estados de la solicitud.
     estado: Mapped[str] = mapped_column(
         String(30), default="pendiente"
     )
@@ -74,4 +71,14 @@ class Solicitud(Base):
 
     conductor_id: Mapped[str | None] = mapped_column(
         String(36), nullable=True
+    )
+
+    # Identificador del viaje registrado en M6.
+    viaje_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True
+    )
+
+    # Conserva la petición original para los reintentos a M6.
+    cuerpo_viaje_m6: Mapped[dict | None] = mapped_column(
+        JSON, nullable=True
     )
