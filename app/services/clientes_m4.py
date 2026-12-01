@@ -3,7 +3,9 @@ import time
 from uuid import UUID, uuid4
 
 import httpx
+from fastapi import HTTPException
 
+from app.auth import obtener_token_servicio
 from app.schemas.busqueda import (
     ResultadoBusquedaM4,
     ResultadoReservaM4,
@@ -26,6 +28,18 @@ class ConflictoReservaM4(Exception):
     Al liberar: la solicitud_id no coincide con la de la reserva.
     """
 
+def _obtener_token_m4(permitir_keycloak: bool = True) -> str | None:
+    token_env = os.getenv("M4_TOKEN")
+    if token_env:
+        return token_env
+    if permitir_keycloak and os.getenv("KEYCLOAK_ISSUER"):
+        try:
+            return obtener_token_servicio()
+        except HTTPException as exc:
+            raise ErrorIntegracionM4(
+                f"No se pudo obtener token de servicio para M4: {exc.detail}"
+            ) from exc
+    return None
 
 def buscar_candidatos(
     origen_latitud: float,
@@ -47,7 +61,7 @@ def buscar_candidatos(
     or "http://localhost:8004"
 )
     timeout = float(os.getenv("M4_TIMEOUT_SEG", "3"))
-    token = os.getenv("M4_TOKEN")
+    token = _obtener_token_m4(permitir_keycloak=(cliente is None))
 
     cabeceras = {"X-Request-Id": str(uuid4())}
     if token:
@@ -110,7 +124,7 @@ def _cambiar_reserva(
     or "http://localhost:8004"
 )
     timeout = float(os.getenv("M4_TIMEOUT_SEG", "3"))
-    token = os.getenv("M4_TOKEN")
+    token = _obtener_token_m4(permitir_keycloak=(cliente is None))
 
     # La misma clave en todos los reintentos: M4 no repite el efecto.
     cabeceras = {

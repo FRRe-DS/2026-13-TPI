@@ -68,6 +68,7 @@ def iniciar_busqueda(db: Session, solicitud_id: str) -> RespuestaBusqueda:
         )
     _registrar(db, solicitud_id, estado_inicial, ESTADO_BUSCANDO)
     db.commit()
+    db.refresh(solicitud)
 
     # 2) Consultar a M4 (fuera de cualquier transacción)
     try:
