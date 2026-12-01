@@ -90,6 +90,12 @@ services:
       M7_URL: ${M7_URL:-}
       M8_URL: ${M8_URL:-}
 
+      # RF-5.8 - Sin disponibilidad
+      BUSQUEDA_PLAZO_SEG: ${BUSQUEDA_PLAZO_SEG:-120}
+      BUSQUEDA_MAX_INTENTOS: ${BUSQUEDA_MAX_INTENTOS:-3}
+      BUSQUEDA_ESPERA_REINTENTO_SEG: ${BUSQUEDA_ESPERA_REINTENTO_SEG:-30}
+      BUSQUEDA_REVISION_SEG: ${BUSQUEDA_REVISION_SEG:-5}
+
     depends_on:
       - mysql
       - redis

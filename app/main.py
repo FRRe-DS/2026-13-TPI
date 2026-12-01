@@ -45,6 +45,10 @@ from app.services.notificaciones import (
     reintentar_eventos_pendientes
 )
 from app.services.trazabilidad import registrar_evento_cancelacion
+from app.services.sin_disponibilidad import (
+    intervalo_revision_seg,
+    revisar_busquedas,
+)
 # redis
 from app.cache.redis_client import verificar_conexion_redis
 
@@ -70,12 +74,23 @@ async def tarea_viajes_m6():
             logger.exception("Error en recuperación de viajes M6")
 
 
+# RF-5.8: cierra las búsquedas que quedan sin disponibilidad.
+async def tarea_sin_disponibilidad():
+    while True:
+        await asyncio.sleep(intervalo_revision_seg())
+        try:
+            await asyncio.to_thread(revisar_busquedas)
+        except Exception:
+            logger.exception("Error al revisar las búsquedas en curso")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
     # Inicia la tarea cuando arranca la API.
     tarea = asyncio.create_task(tarea_notificaciones())
     tarea_m6 = asyncio.create_task(tarea_viajes_m6())
+    tarea_busquedas = asyncio.create_task(tarea_sin_disponibilidad())
     detener = Event()
     consumidor = None
     if os.getenv("RABBITMQ_URL"):
@@ -99,6 +114,9 @@ async def lifespan(app: FastAPI):
                 logger.warning("Consumidor M6 no terminó dentro del plazo")
         tarea.cancel()
         tarea_m6.cancel()
+        tarea_busquedas.cancel()
+        with suppress(asyncio.CancelledError):
+            await tarea_busquedas
         with suppress(asyncio.CancelledError):
             await tarea_m6
 
