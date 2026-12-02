@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.models.despacho import HistorialDespacho
 from app.models.oferta import Oferta
+from app.models.evento_notificacion import EventoNotificacion
+from app.services.notificaciones import construir_evento_viaje_asignado
 from app.models.solicitud import Solicitud
 from app.schemas.oferta import RespuestaOfertaRequest, ResultadoRespuestaOferta
 import logging
@@ -334,6 +336,19 @@ def _aceptar(
             commit=False,
         )
         
+        # Persiste la notificación junto con la asignación ganadora.
+        # El trabajador de M8 la enviará después del commit, sin bloquear la asignación.
+        cuerpo_evento = construir_evento_viaje_asignado(
+            solicitud, oferta.conductor_id, ahora
+        )
+        db.add(EventoNotificacion(
+            evento_id=cuerpo_evento["eventoId"],
+            solicitud_id=solicitud_id,
+            tipo="VIAJE_ASIGNADO",
+            cuerpo=cuerpo_evento,
+            estado="PENDIENTE"
+        ))
+
         db.commit()
     finally:
         # Se libera siempre: éxito, 409 o 410
