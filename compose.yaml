@@ -78,6 +78,7 @@ services:
 
       # M1 - Autenticación
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
+      KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080/realms/ds-2026-realm}
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
@@ -110,6 +111,16 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ds2026
     ports:
       - "8080:8080"
+
+  m2:
+    build: .
+    container_name: m5_m2_mock
+    restart: unless-stopped
+    command: uvicorn mocks.m2_mock:app --host 0.0.0.0 --port 8002
+    volumes:
+      - .:/app
+    ports:
+      - "8002:8002"
 
 volumes:
   mysql_data:
