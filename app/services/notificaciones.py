@@ -98,6 +98,23 @@ def construir_evento_viaje_solicitado(solicitud):
         }
     }
 
+def construir_evento_viaje_asignado(solicitud, conductor_id, ahora):
+    # Reutiliza el formato del evento de alta, con los destinatarios de asignación.
+    evento = construir_evento_viaje_solicitado(solicitud)
+    evento["tipo"] = "VIAJE_ASIGNADO"
+    evento["ocurridoEn"] = ahora.isoformat()
+    if solicitud.reserva_id is not None:
+        evento["reservaId"] = str(solicitud.reserva_id)
+        evento["destinatarios"][0]["canalesPreferidos"] = ["PUSH"]
+    if solicitud.viaje_id is not None:
+        evento["viajeId"] = str(solicitud.viaje_id)
+    evento["destinatarios"].append({
+        "usuarioId": str(conductor_id),
+        "rol": "CONDUCTOR",
+        "canalesPreferidos": ["PUSH"]
+    })
+    return evento
+
 def procesar_evento(
     db: Session,
     evento: EventoNotificacion,
