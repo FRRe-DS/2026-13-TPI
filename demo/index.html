@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Módulo M5 — Solicitud y Despacho</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      background: #f5f7fa;
+      color: #1f2937;
+    }
+    h1 { margin-bottom: 4px; }
+    .sub { color: #4b5563; margin-top: 0; margin-bottom: 20px; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      border: 1px solid #9ca3af;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 8px;
+      margin-top: 4px;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secundario { background: #4b5563; }
+    button.secundario:hover { background: #374151; }
+    button.verde { background: #16a34a; }
+    button.verde:hover { background: #15803d; }
+    button.peligro { background: #dc2626; }
+    button.peligro:hover { background: #b91c1c; }
+    button.ambar { background: #d97706; }
+    button.ambar:hover { background: #b45309; }
+    pre {
+      background: #111827;
+      color: #f9fafb;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 13px;
+      min-height: 140px;
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .oferta-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #f9fafb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .historial-lista {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 14px;
+    }
+    .historial-lista li { margin-bottom: 4px; }
+    .nota {
+      font-size: 13px;
+      color: #4b5563;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Tablero de Prueba y Simulación — Módulo M5</h1>
+  <p class="sub">Probá endpoints reales de la API local o simulá paso a paso el flujo de solicitud, búsqueda, ofertas y asignación.</p>
+
+  <!-- 1. CONEXIÓN REAL -->
+  <div class="card">
+    <h2>1. Backend Real (API Local)</h2>
+    <div class="grid">
+      <div>
+        <label for="baseUrl">URL base de la API</label>
+        <input id="baseUrl" type="text" value="http://localhost:8000" />
+      </div>
+      <div>
+        <label for="token">Bearer JWT (opcional)</label>
+        <input id="token" type="text" placeholder="Pegá un token si usás endpoints protegidos" />
+      </div>
+      <div>
+        <label for="idempotencyKey">Idempotency-Key</label>
+        <input id="idempotencyKey" type="text" value="demo-clave-001" />
+      </div>
+    </div>
+    <button class="secundario" onclick="probarSalud()">Probar /health</button>
+    <button class="secundario" onclick="probarInicio()">Probar GET /</button>
+    <button class="secundario" onclick="crearSolicitudReal()">POST /api/v1/solicitudes (real)</button>
+    <p class="nota">Tip: para una demo sin Keycloak ni M2/M4/M8 levantados, usá el simulador de abajo y probá /health o GET / arriba.</p>
+  </div>
+
+  <!-- 2. FLUJO DE SOLICITUD -->
+  <div class="card">
+    <h2>2. Solicitud de Viaje (RF-5.1 / RF-5.2)</h2>
+    <div class="grid">
+      <div>
+        <label for="origen">Origen (simulación)</label>
+        <input id="origen" type="text" value="Av. 9 de Julio y Perón" />
+      </div>
+      <div>
+        <label for="destino">Destino (simulación)</label>
+        <input id="destino" type="text" value="Terminal de Ómnibus" />
+      </div>
+      <div>
+        <label for="origenLat">Origen Latitud</label>
+        <input id="origenLat" type="number" step="any" value="-27.451" />
+      </div>
+      <div>
+        <label for="origenLng">Origen Longitud</label>
+        <input id="origenLng" type="number" step="any" value="-58.986" />
+      </div>
+      <div>
+        <label for="destinoLat">Destino Latitud</label>
+        <input id="destinoLat" type="number" step="any" value="-27.465" />
+      </div>
+      <div>
+        <label for="destinoLng">Destino Longitud</label>
+        <input id="destinoLng" type="number" step="any" value="-58.975" />
+      </div>
+      <div>
+        <label for="tipoVehiculo">Tipo de vehículo</label>
+        <select id="tipoVehiculo">
+          <option value="AUTO">AUTO</option>
+          <option value="MOTO">MOTO</option>
+        </select>
+      </div>
+      <div>
+        <label for="tipoFlujo">Tipo de solicitud</label>
+        <select id="tipoFlujo">
+          <option value="inmediata">Inmediata (RF-5.1)</option>
+          <option value="reserva">Desde reserva (RF-5.2)</option>
+        </select>
+      </div>
+    </div>
+    <button class="verde" onclick="simularCrearSolicitud()">Simular crear solicitud (pendiente)</button>
+    <button onclick="simularIniciarBusqueda()">Simular buscar y emitir ofertas (30s)</button>
+    <button class="ambar" onclick="simularSinDisponibilidad()">Simular sin disponibilidad</button>
+    <button class="peligro" onclick="simularCancelarSolicitud()">Simular cancelar solicitud</button>
+    <button class="secundario" onclick="reiniciarSimulacion()">Reiniciar simulación</button>
+  </div>
+
+  <!-- 3. ESTADO ACTUAL Y OFERTAS SIMULADAS -->
+  <div class="card">
+    <h2>3. Estado Actual, Ofertas y Trazabilidad</h2>
+    <p>
+      Solicitud ID: <strong id="simSolicitudId">ninguna</strong> |
+      Estado: <span id="simEstado" class="badge">sin iniciar</span> |
+      Conductor asignado: <strong id="simConductor">-</strong>
+    </p>
+    <div id="contenedorOfertas">
+      <p class="nota">Todavía no hay ofertas generadas. Tocá "Simular buscar y emitir ofertas (30s)" para crear candidatos de ejemplo.</p>
+    </div>
+    <h3>Historial / Trazabilidad del despacho</h3>
+    <ul id="listaHistorial" class="historial-lista">
+      <li>Sin eventos todavía.</li>
+    </ul>
+  </div>
+
+  <!-- 4. CONSOLA DE RESPUESTA / ESTADO -->
+  <div class="card">
+    <h2>4. Salida / JSON de Inspección</h2>
+    <p id="metaRespuesta">Listo para probar.</p>
+    <pre id="salidaJson">{}</pre>
+  </div>
+
+  <script>
+    let estadoSim = {
+      solicitud_id: null,
+      tipo_flujo: "inmediata",
+      tipo_vehiculo: "AUTO",
+      origen: "",
+      destino: "",
+      estado: "sin_iniciar",
+      conductor_id: null,
+      creada_en: null,
+      ofertas: [],
+      historial: []
+    };
+
+    function uuidAleatorio() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function agregarEvento(evento, detalle) {
+      estadoSim.historial.push({
+        hora: new Date().toLocaleTimeString(),
+        evento,
+        detalle
+      });
+    }
+
+    function renderSimulacion() {
+      document.getElementById("simSolicitudId").textContent = estadoSim.solicitud_id || "ninguna";
+      document.getElementById("simEstado").textContent = estadoSim.estado;
+      document.getElementById("simConductor").textContent = estadoSim.conductor_id || "-";
+
+      const contOfertas = document.getElementById("contenedorOfertas");
+      if (!estadoSim.ofertas.length) {
+        contOfertas.innerHTML = '<p class="nota">No hay ofertas activas o generadas en este momento.</p>';
+      } else {
+        contOfertas.innerHTML = estadoSim.ofertas.map((of, idx) => {
+          const habilitada = estadoSim.estado === "buscando" && of.estado === "pendiente";
+          return `
+            <div class="oferta-item">
+              <div>
+                <strong>Conductor #${idx + 1}</strong> (${of.conductor_id}) —
+                Distancia: <strong>${of.distancia_km} km</strong> —
+                Estado oferta: <span class="badge">${of.estado}</span>
+              </div>
+              <div>
+                <button class="verde" ${habilitada ? "" : "disabled"} onclick="responderOfertaSim('${of.oferta_id}', 'aceptada')">Aceptar</button>
+                <button class="ambar" ${habilitada ? "" : "disabled"} onclick="responderOfertaSim('${of.oferta_id}', 'rechazada')">Rechazar</button>
+                <button class="secundario" ${habilitada ? "" : "disabled"} onclick="responderOfertaSim('${of.oferta_id}', 'vencida')">Vencer (30s)</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const listaHist = document.getElementById("listaHistorial");
+      if (!estadoSim.historial.length) {
+        listaHist.innerHTML = "<li>Sin eventos todavía.</li>";
+      } else {
+        listaHist.innerHTML = estadoSim.historial
+          .map((h) => `<li><strong>[${h.hora}]</strong> <code>${h.evento}</code> — ${h.detalle}</li>`)
+          .join("");
+      }
+
+      mostrarSalida("SIMULACIÓN M5", estadoSim);
+    }
+
+    function mostrarSalida(titulo, data) {
+      document.getElementById("metaRespuesta").textContent = titulo;
+      document.getElementById("salidaJson").textContent = JSON.stringify(data, null, 2);
+    }
+
+    function simularCrearSolicitud() {
+      const ahora = new Date().toISOString();
+      estadoSim = {
+        solicitud_id: uuidAleatorio(),
+        tipo_flujo: document.getElementById("tipoFlujo").value,
+        tipo_vehiculo: document.getElementById("tipoVehiculo").value,
+        origen: document.getElementById("origen").value,
+        destino: document.getElementById("destino").value,
+        origen_latitud: Number(document.getElementById("origenLat").value),
+        origen_longitud: Number(document.getElementById("origenLng").value),
+        destino_latitud: Number(document.getElementById("destinoLat").value),
+        destino_longitud: Number(document.getElementById("destinoLng").value),
+        estado: "pendiente",
+        conductor_id: null,
+        creada_en: ahora,
+        ofertas: [],
+        historial: []
+      };
+      agregarEvento("SOLICITUD_CREADA", `Estado inicial: pendiente (${estadoSim.tipo_vehiculo}, ${estadoSim.tipo_flujo})`);
+      renderSimulacion();
+    }
+
+    function simularIniciarBusqueda() {
+      if (!estadoSim.solicitud_id) {
+        simularCrearSolicitud();
+      }
+      if (estadoSim.estado !== "pendiente" && estadoSim.estado !== "buscando") {
+        return alert(`No se puede buscar porque la solicitud está en '${estadoSim.estado}'. Reiniciá o creá una nueva.`);
+      }
+      estadoSim.estado = "buscando";
+      const venceEn = new Date(Date.now() + 30000).toISOString();
+      estadoSim.ofertas = [
+        { oferta_id: uuidAleatorio(), conductor_id: "cond-101-cercano", distancia_km: 1.2, estado: "pendiente", vence_en: venceEn },
+        { oferta_id: uuidAleatorio(), conductor_id: "cond-102-intermedio", distancia_km: 2.8, estado: "pendiente", vence_en: venceEn },
+        { oferta_id: uuidAleatorio(), conductor_id: "cond-103-lejano", distancia_km: 4.5, estado: "pendiente", vence_en: venceEn }
+      ];
+      agregarEvento("BUSQUEDA_INICIADA", "Consulta a M4, reserva temporal y emisión de lote de ofertas (30s) vía M3");
+      renderSimulacion();
+    }
+
+    function responderOfertaSim(ofertaId, accion) {
+      if (estadoSim.estado !== "buscando") return;
+      const oferta = estadoSim.ofertas.find((o) => o.oferta_id === ofertaId);
+      if (!oferta || oferta.estado !== "pendiente") return;
+
+      if (accion === "aceptada") {
+        oferta.estado = "aceptada";
+        estadoSim.estado = "asignada";
+        estadoSim.conductor_id = oferta.conductor_id;
+        estadoSim.ofertas.forEach((o) => {
+          if (o.oferta_id !== ofertaId && o.estado === "pendiente") {
+            o.estado = "cancelada";
+          }
+        });
+        const demoraSeg = ((Date.now() - new Date(estadoSim.creada_en).getTime()) / 1000).toFixed(2);
+        agregarEvento("CONDUCTOR_ASIGNADO", `Ganó ${oferta.conductor_id} (demora total: ${demoraSeg}s); ofertas restantes canceladas`);
+      } else if (accion === "rechazada") {
+        oferta.estado = "rechazada";
+        agregarEvento("OFERTA_RECHAZADA", `${oferta.conductor_id} rechazó la oferta y se libera su reserva en M4`);
+        const quedanPendientes = estadoSim.ofertas.some((o) => o.estado === "pendiente");
+        if (!quedanPendientes) {
+          estadoSim.estado = "sin_disponibilidad";
+          agregarEvento("BUSQUEDA_AGOTADA", "No quedaron ofertas vigentes; solicitud pasa a sin_disponibilidad");
+        }
+      } else if (accion === "vencida") {
+        oferta.estado = "vencida";
+        agregarEvento("OFERTA_VENCIDA", `Vencieron los 30s para ${oferta.conductor_id} y se libera su reserva en M4`);
+        const quedanPendientes = estadoSim.ofertas.some((o) => o.estado === "pendiente");
+        if (!quedanPendientes) {
+          estadoSim.estado = "sin_disponibilidad";
+          agregarEvento("BUSQUEDA_AGOTADA", "Se vencieron todas las ofertas sin aceptación; solicitud pasa a sin_disponibilidad");
+        }
+      }
+      renderSimulacion();
+    }
+
+    function simularSinDisponibilidad() {
+      if (!estadoSim.solicitud_id) simularCrearSolicitud();
+      if (estadoSim.estado === "asignada" || estadoSim.estado === "cancelada") {
+        return alert(`La solicitud ya terminó en '${estadoSim.estado}'.`);
+      }
+      estadoSim.estado = "sin_disponibilidad";
+      estadoSim.ofertas.forEach((o) => {
+        if (o.estado === "pendiente") o.estado = "cancelada";
+      });
+      agregarEvento("BUSQUEDA_AGOTADA", "Sin conductores disponibles o reintentos agotados -> sin_disponibilidad");
+      renderSimulacion();
+    }
+
+    function simularCancelarSolicitud() {
+      if (!estadoSim.solicitud_id) simularCrearSolicitud();
+      if (estadoSim.estado === "asignada") {
+        return alert("No se puede cancelar desde M5 porque ya está asignada.");
+      }
+      if (estadoSim.estado === "cancelada") {
+        return alert("La solicitud ya está cancelada.");
+      }
+      estadoSim.estado = "cancelada";
+      estadoSim.ofertas.forEach((o) => {
+        if (o.estado === "pendiente") o.estado = "cancelada";
+      });
+      agregarEvento("SOLICITUD_CANCELADA", "Cancelación previa antes de la asignación; ofertas pendientes canceladas");
+      renderSimulacion();
+    }
+
+    function reiniciarSimulacion() {
+      estadoSim = {
+        solicitud_id: null,
+        tipo_flujo: "inmediata",
+        tipo_vehiculo: "AUTO",
+        origen: "",
+        destino: "",
+        estado: "sin_iniciar",
+        conductor_id: null,
+        creada_en: null,
+        ofertas: [],
+        historial: []
+      };
+      renderSimulacion();
+    }
+
+    // ── Llamadas reales al backend local ─────────────────────────────────────
+    function getBaseUrl() {
+      return document.getElementById("baseUrl").value.trim().replace(/\/+$/, "");
+    }
+
+    function getHeaders(extra = {}) {
+      const headers = { "Content-Type": "application/json", ...extra };
+      const token = document.getElementById("token").value.trim();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      return headers;
+    }
+
+    async function llamarApi(ruta, opciones = {}) {
+      const url = `${getBaseUrl()}${ruta}`;
+      try {
+        const res = await fetch(url, opciones);
+        const texto = await res.text();
+        let cuerpo = texto;
+        try { cuerpo = JSON.parse(texto); } catch (_) {}
+        mostrarSalida(`API REAL — Código HTTP: ${res.status}`, cuerpo);
+      } catch (err) {
+        mostrarSalida("API REAL — ERROR DE RED", { mensaje: String(err), url });
+      }
+    }
+
+    function probarSalud() { llamarApi("/health"); }
+    function probarInicio() { llamarApi("/"); }
+
+    function crearSolicitudReal() {
+      const body = {
+        origen_latitud: Number(document.getElementById("origenLat").value),
+        origen_longitud: Number(document.getElementById("origenLng").value),
+        destino_latitud: Number(document.getElementById("destinoLat").value),
+        destino_longitud: Number(document.getElementById("destinoLng").value),
+        tipo_vehiculo: document.getElementById("tipoVehiculo").value
+      };
+      const idem = document.getElementById("idempotencyKey").value.trim();
+      llamarApi("/api/v1/solicitudes", {
+        method: "POST",
+        headers: getHeaders({ "Idempotency-Key": idem }),
+        body: JSON.stringify(body)
+      });
+    }
+  </script>
+</body>
+</html>

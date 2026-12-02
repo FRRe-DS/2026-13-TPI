@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Keycloak + M5 — Validación de Tokens</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      background: #f5f7fa;
+      color: #1f2937;
+    }
+    h1 { margin-bottom: 4px; }
+    .sub { color: #4b5563; margin-top: 0; margin-bottom: 20px; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      border: 1px solid #9ca3af;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea {
+      min-height: 76px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 8px;
+      margin-top: 4px;
+    }
+    button:hover { background: #1d4ed8; }
+    button.verde { background: #16a34a; }
+    button.verde:hover { background: #15803d; }
+    button.secundario { background: #4b5563; }
+    button.secundario:hover { background: #374151; }
+    pre {
+      background: #111827;
+      color: #f9fafb;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 13px;
+      min-height: 130px;
+      white-space: pre-wrap;
+    }
+    .nota {
+      font-size: 13px;
+      color: #4b5563;
+      margin-top: 8px;
+    }
+    .ok { color: #15803d; font-weight: bold; }
+    .warn { color: #b45309; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Prueba de Keycloak y Validación de Tokens — M5</h1>
+  <p class="sub">Obtené un JWT desde Keycloak, inspeccioná sus claims/roles y probá cómo lo valida la API de M5.</p>
+
+  <!-- 1. LOGIN EN KEYCLOAK -->
+  <div class="card">
+    <h2>1. Obtener Token desde Keycloak (M1)</h2>
+    <div class="grid">
+      <div>
+        <label for="keycloakBase">URL base de Keycloak</label>
+        <input id="keycloakBase" type="text" value="http://localhost:8080" />
+      </div>
+      <div>
+        <label for="realm">Realm</label>
+        <input id="realm" type="text" value="ds-2026-realm" />
+      </div>
+      <div>
+        <label for="clientId">Client ID</label>
+        <input id="clientId" type="text" value="grupo-13" />
+      </div>
+      <div>
+        <label for="clientSecret">Client Secret (opcional si es público)</label>
+        <input id="clientSecret" type="text" placeholder="Pegá KEYCLOAK_CLIENT_SECRET" />
+      </div>
+      <div>
+        <label for="grantType">Tipo de petición (grant_type)</label>
+        <select id="grantType" onchange="toggleCredencialesUsuario()">
+          <option value="password">Usuario y contraseña (password)</option>
+          <option value="client_credentials">Credenciales de servicio (client_credentials)</option>
+        </select>
+      </div>
+      <div id="campoUsuario">
+        <label for="username">Usuario</label>
+        <input id="username" type="text" placeholder="Ej: cliente1" />
+      </div>
+      <div id="campoPassword">
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" placeholder="Contraseña del usuario" />
+      </div>
+    </div>
+    <button class="verde" onclick="pedirTokenKeycloak()">Pedir token a Keycloak</button>
+    <button class="secundario" onclick="decodificarToken()">Inspeccionar JWT pegado</button>
+    <p class="nota">Si Keycloak pide un usuario de prueba o client_secret y no los tenés aún, podés pegar un JWT válido directamente abajo.</p>
+  </div>
+
+  <!-- 2. TOKEN Y CONTENIDO DECODIFICADO -->
+  <div class="card">
+    <h2>2. Access Token (JWT) y Claims</h2>
+    <label for="jwtToken">Bearer Access Token</label>
+    <textarea id="jwtToken" placeholder="Pegá acá el access_token o generálo en el paso 1..." oninput="decodificarToken()"></textarea>
+    <p class="nota" id="resumenJwt">Sin token cargado.</p>
+    <pre id="jwtDecodificado">{}</pre>
+  </div>
+
+  <!-- 3. PROBAR VALIDACIÓN EN M5 -->
+  <div class="card">
+    <h2>3. Probar Validación del Token en M5</h2>
+    <div class="grid">
+      <div>
+        <label for="apiUrl">URL base API M5</label>
+        <input id="apiUrl" type="text" value="http://localhost:8000" />
+      </div>
+      <div>
+        <label for="solicitudId">Solicitud ID (UUID para GET / trazabilidad)</label>
+        <input id="solicitudId" type="text" placeholder="Ej: 11111111-1111-1111-1111-111111111111" />
+      </div>
+      <div>
+        <label for="idemKey">Idempotency-Key (para POST /solicitudes)</label>
+        <input id="idemKey" type="text" value="test-jwt-001" />
+      </div>
+      <div>
+        <label for="tipoVehiculo">Tipo de vehículo</label>
+        <select id="tipoVehiculo">
+          <option value="AUTO">AUTO</option>
+          <option value="MOTO">MOTO</option>
+        </select>
+      </div>
+    </div>
+    <button class="secundario" onclick="llamarM5('/health')">Probar /health (sin auth)</button>
+    <button onclick="probarGetSolicitud()">GET /api/v1/solicitudes/{id} (valida token y rol)</button>
+    <button onclick="probarTrazabilidad()">GET /api/v1/solicitudes/{id}/trazabilidad</button>
+    <button class="verde" onclick="probarCrearSolicitud()">POST /api/v1/solicitudes (crea si M2 responde)</button>
+    <p class="nota">
+      Tip para explicar en la exposición: si el token es inválido o falta, M5 devuelve <strong>401</strong>; si el rol o titular no coincide, devuelve <strong>403</strong>; si pasa auth pero falta M2/M4, puede devolver <strong>503</strong>.
+    </p>
+  </div>
+
+  <!-- 4. RESPUESTA DE LA API -->
+  <div class="card">
+    <h2>4. Respuesta de la Prueba</h2>
+    <p id="metaSalida">Esperando prueba...</p>
+    <pre id="salidaJson">{}</pre>
+  </div>
+
+  <script>
+    function toggleCredencialesUsuario() {
+      const esPassword = document.getElementById("grantType").value === "password";
+      document.getElementById("campoUsuario").style.display = esPassword ? "block" : "none";
+      document.getElementById("campoPassword").style.display = esPassword ? "block" : "none";
+    }
+
+    function mostrarSalida(titulo, data) {
+      document.getElementById("metaSalida").textContent = titulo;
+      document.getElementById("salidaJson").textContent = JSON.stringify(data, null, 2);
+    }
+
+    function decodificarBase64Url(str) {
+      const base64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = base64.length % 4 ? "=".repeat(4 - (base64.length % 4)) : "";
+      const bin = atob(base64 + pad);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    function decodificarToken() {
+      const token = document.getElementById("jwtToken").value.trim().replace(/^Bearer\s+/i, "");
+      const resumen = document.getElementById("resumenJwt");
+      const pre = document.getElementById("jwtDecodificado");
+
+      if (!token) {
+        resumen.textContent = "Sin token cargado.";
+        pre.textContent = "{}";
+        return;
+      }
+
+      const partes = token.split(".");
+      if (partes.length !== 3) {
+        resumen.innerHTML = '<span class="warn">Formato inválido: un JWT debe tener 3 partes separadas por puntos.</span>';
+        pre.textContent = "{}";
+        return;
+      }
+
+      try {
+        const header = JSON.parse(decodificarBase64Url(partes[0]));
+        const payload = JSON.parse(decodificarBase64Url(partes[1]));
+        const roles = (payload.realm_access && payload.realm_access.roles) || [];
+        const venceSeg = payload.exp ? payload.exp - Math.floor(Date.now() / 1000) : null;
+        const estadoExp = venceSeg === null
+          ? "sin campo exp"
+          : venceSeg > 0
+            ? `vigente (vence en ${venceSeg}s)`
+            : `vencido hace ${Math.abs(venceSeg)}s`;
+
+        resumen.innerHTML = `<span class="ok">JWT leído</span> — sub: <code>${payload.sub || "-"}</code> | roles: <code>${roles.join(", ") || "ninguno"}</code> | ${estadoExp}`;
+        pre.textContent = JSON.stringify({ header, payload }, null, 2);
+      } catch (e) {
+        resumen.innerHTML = `<span class="warn">No se pudo decodificar el JWT: ${String(e)}</span>`;
+        pre.textContent = "{}";
+      }
+    }
+
+    async function pedirTokenKeycloak() {
+      const base = document.getElementById("keycloakBase").value.trim().replace(/\/+$/, "");
+      const realm = document.getElementById("realm").value.trim();
+      const clientId = document.getElementById("clientId").value.trim();
+      const clientSecret = document.getElementById("clientSecret").value.trim();
+      const grantType = document.getElementById("grantType").value;
+
+      const params = new URLSearchParams();
+      params.append("grant_type", grantType);
+      params.append("client_id", clientId);
+      if (clientSecret) params.append("client_secret", clientSecret);
+
+      if (grantType === "password") {
+        params.append("username", document.getElementById("username").value.trim());
+        params.append("password", document.getElementById("password").value);
+      }
+
+      const url = `${base}/realms/${encodeURIComponent(realm)}/protocol/openid-connect/token`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString()
+        });
+        const data = await res.json();
+        mostrarSalida(`KEYCLOAK — Código HTTP: ${res.status}`, data);
+        if (res.ok && data.access_token) {
+          document.getElementById("jwtToken").value = data.access_token;
+          decodificarToken();
+        }
+      } catch (err) {
+        mostrarSalida("KEYCLOAK — ERROR DE RED", {
+          mensaje: String(err),
+          url,
+          sugerencia: "Verificá que el contenedor de Keycloak esté levantado y accesible en el puerto 8080."
+        });
+      }
+    }
+
+    function getHeadersM5(extra = {}) {
+      const headers = { "Content-Type": "application/json", ...extra };
+      const token = document.getElementById("jwtToken").value.trim().replace(/^Bearer\s+/i, "");
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      return headers;
+    }
+
+    async function llamarM5(ruta, opciones = {}) {
+      const base = document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
+      const url = `${base}${ruta}`;
+      try {
+        const res = await fetch(url, opciones);
+        const texto = await res.text();
+        let cuerpo = texto;
+        try { cuerpo = JSON.parse(texto); } catch (_) {}
+        mostrarSalida(`M5 API — Código HTTP: ${res.status}`, cuerpo);
+      } catch (err) {
+        mostrarSalida("M5 API — ERROR DE RED", { mensaje: String(err), url });
+      }
+    }
+
+    function probarGetSolicitud() {
+      const id = document.getElementById("solicitudId").value.trim();
+      if (!id) return alert("Ingresá un solicitud_id (UUID) para consultar.");
+      llamarM5(`/api/v1/solicitudes/${id}`, { headers: getHeadersM5() });
+    }
+
+    function probarTrazabilidad() {
+      const id = document.getElementById("solicitudId").value.trim();
+      if (!id) return alert("Ingresá un solicitud_id (UUID) para ver trazabilidad.");
+      llamarM5(`/api/v1/solicitudes/${id}/trazabilidad`, { headers: getHeadersM5() });
+    }
+
+    function probarCrearSolicitud() {
+      const idem = document.getElementById("idemKey").value.trim();
+      const body = {
+        origen_latitud: -27.451,
+        origen_longitud: -58.986,
+        destino_latitud: -27.465,
+        destino_longitud: -58.975,
+        tipo_vehiculo: document.getElementById("tipoVehiculo").value
+      };
+      llamarM5("/api/v1/solicitudes", {
+        method: "POST",
+        headers: getHeadersM5({ "Idempotency-Key": idem }),
+        body: JSON.stringify(body)
+      });
+    }
+  </script>
+</body>
+</html>

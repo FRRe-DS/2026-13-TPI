@@ -15,15 +15,15 @@ KEYCLOAK_AUDIENCE = os.getenv("KEYCLOAK_AUDIENCE")
 # Credenciales de M5 para autenticarse ante Keycloak.
 KEYCLOAK_CLIENT_ID = os.getenv("KEYCLOAK_CLIENT_ID")
 KEYCLOAK_CLIENT_SECRET = os.getenv("KEYCLOAK_CLIENT_SECRET")
+KEYCLOAK_INTERNAL_URL = os.getenv("KEYCLOAK_INTERNAL_URL", KEYCLOAK_ISSUER)
 
 security = HTTPBearer(auto_error=False)
 
 _cache_token_servicio: dict = {"access_token": None, "expira_en": 0.0}
 
 
-@lru_cache(maxsize=1)
-def _get_jwks_client(issuer: str) -> PyJWKClient:
-    return PyJWKClient(f"{issuer}/protocol/openid-connect/certs")
+def _get_jwks_client(jwks_base_url: str = KEYCLOAK_INTERNAL_URL) -> PyJWKClient:
+    return PyJWKClient(f"{jwks_base_url}/protocol/openid-connect/certs")
 
 
 # Esta función verifica la autenticidad y vigencia del token y devuelve sus datos.
@@ -37,7 +37,7 @@ def validar_token(
         raise HTTPException(status_code=503, detail="M1 no configurado")
 
     try:
-        jwks_client = _get_jwks_client(KEYCLOAK_ISSUER)
+        jwks_client = _get_jwks_client(KEYCLOAK_INTERNAL_URL)
         token = credentials.credentials
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
@@ -64,18 +64,24 @@ def validar_token_opcional(
         return None
     return validar_token(credentials)
 
+def _extraer_roles(payload: dict) -> list[str]:
+    realm_roles = payload.get("realm_access", {}).get("roles", [])
+    root_roles = payload.get("roles", [])
+    roles = []
+    for r in (*realm_roles, *root_roles):
+        if isinstance(r, str) and r not in roles:
+            roles.append(r)
+    return roles
 
 def validar_cliente(payload: dict = Depends(validar_token)):
     # Obtiene los roles del usuario desde el JWT.
-    roles = payload.get("realm_access", {}).get("roles", [])
-
+    roles = _extraer_roles(payload)
     # Solo los usuarios con rol CLIENTE pueden solicitar viajes.
     if "CLIENTE" not in roles:
         raise HTTPException(
             status_code=403,
-            detail="El usuario no tiene permisos para solicitar viajes"
+            detail="El usuario no tiene permisos para solicitar viajes",
         )
-
     return payload
 
 
@@ -111,7 +117,7 @@ def obtener_token_servicio() -> str:
     # Solicita un JWT propio de M5 mediante Client Credentials.
     try:
         respuesta = httpx.post(
-            f"{KEYCLOAK_ISSUER}/protocol/openid-connect/token",
+            f"{KEYCLOAK_INTERNAL_URL}/protocol/openid-connect/token",
             data={
                 "grant_type": "client_credentials",
                 "client_id": KEYCLOAK_CLIENT_ID,

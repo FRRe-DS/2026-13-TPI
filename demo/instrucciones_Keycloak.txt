@@ -1,0 +1,106 @@
+========================================================================
+GUIA PASO A PASO - COMO USAR LA DEMO DE M5 CON KEYCLOAK
+Archivo principal: demo/keycloak.html
+========================================================================
+
+QUE ES ESTE ARCHIVO
+Esta pantalla es una consola de prueba para verificar que el modulo M5
+(Solicitud y Despacho) valida correctamente los tokens de seguridad de
+Keycloak, controla permisos por rol y permite crear o consultar
+solicitudes de viaje.
+
+
+------------------------------------------------------------------------
+PASO 1: VERIFICAR QUE LOS SERVICIOS ESTEN ENCENDIDOS
+------------------------------------------------------------------------
+Antes de abrir la pagina, asegurate de tener levantados los contenedores
+del proyecto con Docker Compose:
+- API de M5 funcionando en: http://localhost:8000
+- Keycloak funcionando en:  http://localhost:8080 (realm: ds-2026-realm)
+
+Para comprobar rapido que M5 responde, podes abrir en el navegador:
+http://localhost:8000/health
+Si devuelve {"status":"ok"} (o similar en verde), el backend esta listo.
+
+
+------------------------------------------------------------------------
+PASO 2: ABRIR LA PANTALLA DE DEMO
+------------------------------------------------------------------------
+Entra a la carpeta "demo" del proyecto y abri el archivo "keycloak.html"
+en tu navegador (haciendo doble clic sobre el archivo o usando Live
+Server desde VS Code).
+
+
+------------------------------------------------------------------------
+PASO 3: OBTENER UN ACCESS TOKEN DESDE KEYCLOAK
+------------------------------------------------------------------------
+Para probar los endpoints protegidos de M5 necesitas un "access_token"
+emitido por Keycloak:
+
+1. Entra a Keycloak en http://localhost:8080 y selecciona el realm
+   "ds-2026-realm".
+2. Genera u obtene el token de acceso para el cliente/usuario que
+   quieras probar:
+   - Token de cliente / servicio (ej. cliente "grupo-13"):
+     Sirve para comprobar que M5 valida el JWT y lee los permisos
+     (como "tarifas:read"), aunque al no tener rol "CLIENTE" te va a
+     rechazar la creacion de viajes con HTTP 403 (esto es esperado).
+   - Token de usuario con rol "CLIENTE" (ej. usuario "cliente1"):
+     Tiene permiso de pasajero, por lo que ademas de validar el token
+     te permite crear solicitudes de viaje reales en M5.
+3. Copia unicamente el texto largo del "access_token" (sin comillas ni
+   la palabra "Bearer" adelante).
+
+Nota: Los tokens vencen a los pocos minutos. Si empieza a dar error 401
+despues de un rato, volve a pedir un token nuevo en Keycloak.
+
+
+------------------------------------------------------------------------
+PASO 4: PEGAR Y REVISAR EL TOKEN EN keycloak.html (BLOQUE 2)
+------------------------------------------------------------------------
+1. En la pagina abierta (keycloak.html), busca el cuadro
+   "Bearer Access Token" y pega ahi el token que copiaste.
+2. Mira la informacion que aparece automaticamente debajo:
+   - Estado del token: debe decir "vigente" junto al tiempo restante.
+   - Datos decodificados (JSON): vas a ver el emisor ("iss"), el
+     cliente ("aud" / "azp"), los permisos ("scope") y los roles
+     ("roles").
+   - Ahi podes comprobar de un vistazo si el token tiene el rol
+     "CLIENTE" o no.
+
+
+------------------------------------------------------------------------
+PASO 5: PROBAR LOS ENDPOINTS DE M5 (BLOQUES 3 Y 4)
+------------------------------------------------------------------------
+1. Verifica que "URL base API M5" este escrita como:
+   http://localhost:8000
+
+2. Probar conexion basica:
+   - Presiona el boton de "/health".
+   - En el Bloque 4 ("Respuesta de la Prueba") debe aparecer HTTP 200.
+
+3. Probar creacion de una solicitud de viaje:
+   - En "Idempotency-Key" escribi un identificador unico para cada prueba
+     nueva (por ejemplo: prueba-001, prueba-002, etc.).
+   - Elegi un "Tipo de vehiculo" (por ejemplo: AUTO).
+   - Presiona el boton "POST /api/v1/solicitudes".
+
+   Que significan las respuestas en el Bloque 4:
+   - HTTP 200 o 201 (Exito): La solicitud se creo correctamente. Copia
+     el valor del campo "id" (un codigo largo tipo UUID) que aparece
+     en la respuesta para usarlo en el punto siguiente.
+   - HTTP 401 (No autorizado): No pegaste ningun token, el token esta
+     mal copiado o ya vencio. Pedi uno nuevo en Keycloak.
+   - HTTP 403 (Prohibido): El token es valido, pero el usuario/cliente
+     no tiene el rol "CLIENTE". Confirma que la seguridad de M5 bloquea
+     usuarios sin permiso.
+   - HTTP 503 (Servicio no disponible): El token paso la seguridad bien,
+     pero algun servicio externo del que depende M5 (por ejemplo tarifas
+     o disponibilidad) no esta levantado o no respondio.
+
+4. Consultar la solicitud creada y su historial (trazabilidad):
+   - Pega el "id" (UUID) de la solicitud en el campo "Solicitud ID".
+   - Presiona "GET /api/v1/solicitudes/{id}" para ver los datos y el
+     estado actual del viaje.
+   - Presiona "GET /api/v1/solicitudes/{id}/trazabilidad" para ver el
+     paso a paso de eventos registrados por M5.
