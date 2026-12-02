@@ -128,6 +128,15 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan
 )
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 FastAPIInstrumentor.instrument_app(app)
 
 # RF-5.5: devuelve los errores del contrato directamente como Problem Details.
