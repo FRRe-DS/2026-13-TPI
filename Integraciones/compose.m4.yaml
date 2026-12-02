@@ -1,0 +1,88 @@
+services:
+  m4-api:
+    image: ghcr.io/frre-ds/m4-g03:v0.1.6
+    container_name: m4_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4004:8000"
+
+    environment:
+      # Base de datos
+      DB_USER: userm4
+      DB_PASS: m4123
+      DB_NAME: m4db
+      DATABASE_URL: postgresql+psycopg2://userm4:m4123@m4db:5432/m4db
+
+      # Redis
+      REDIS_HOST: m4cache
+      REDIS_PORT: 6379
+      REDIS_EXTERNAL_HOST: localhost
+      FRAMEWORK_TESTING_EXTERNO: "FALSE"
+
+      # Autenticación con M1
+      KEYCLOAK_JWKS_URL: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URL: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/token
+
+      # Integración con M3
+      M3_BASE_URL: http://host.docker.internal:3003
+      M3_TIMEOUT_SECONDS: 5
+      M3_CLIENT_ID_ACTUAL: grupo-2
+      M3_CLIENT_ID2: grupo-2
+      M3_CLIENT_ID15: grupo-15
+
+      # Registro de actividad
+      LOG_LEVEL: INFO
+
+      # Límites de solicitudes
+      RL_UBICACION_MAX: 120
+      RL_ESTADO_MAX: 120
+      RL_CERCANOS_MAX: 120
+      RL_RESERVA_MAX: 120
+      RL_ESTIMACION_MAX: 120
+      RL_GEOCODIF_MAX: 120
+
+      RL_UBICACION_VENTANA: 60
+      RL_ESTADO_VENTANA: 60
+      RL_CERCANOS_VENTANA: 60
+      RL_RESERVA_VENTANA: 60
+      RL_ESTIMACION_VENTANA: 60
+      RL_GEOCODIF_VENTANA: 60
+
+    depends_on:
+      m4db:
+        condition: service_healthy
+      m4cache:
+        condition: service_healthy
+
+  m4db:
+    image: postgres:15-alpine
+    container_name: m4db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: userm4
+      POSTGRES_PASSWORD: m4123
+      POSTGRES_DB: m4db
+
+    volumes:
+      - datos-m4:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U userm4 -d m4db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  m4cache:
+    image: redis:7-alpine
+    container_name: m4cache
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-m4:

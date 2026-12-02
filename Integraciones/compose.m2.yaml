@@ -1,0 +1,67 @@
+services:
+  m2:
+    image: ghcr.io/frre-ds/2026-17-tpi-api:sha-295175b
+    container_name: m2_api
+    init: true
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      M2_PUERTO: "8082"
+      M2_URL_BD: postgres://m2:m2-contrasena-de-desarrollo@bd:5432/m2
+
+      # Autenticación con nuestro M1
+      M2_MODO_TOKENS: jwks
+      M2_CLAVE_TOKENS: ${M2_CLAVE_TOKENS:?Configurar clave M2}
+      M2_EMISOR_TOKENS: http://localhost:8080/realms/ds-2026-realm
+      M2_AUDIENCIA_TOKENS: m2-clientes
+      M2_CAMPO_ROLES: roles
+      M2_URL_JWKS: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+
+      # Integración con M6 (pendiente)
+      M2_URL_M6: http://host.docker.internal:3006
+      M2_AUDIENCIA_M6: m6-viajes
+
+      # Redis
+      M2_URL_REDIS: redis://redis:6379
+      M2_CACHE_TTL_S: "60"
+
+    depends_on:
+      bd:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8082/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+
+  bd:
+    image: postgres:18.6
+    container_name: m2_postgres
+    environment:
+      POSTGRES_USER: m2
+      POSTGRES_PASSWORD: ${M2_POSTGRES_PASSWORD:?Configurar password M2}
+      POSTGRES_DB: m2
+    volumes:
+      - datos-m2:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U m2 -d m2"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:8.6.8-alpine
+    container_name: m2_redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  datos-m2:

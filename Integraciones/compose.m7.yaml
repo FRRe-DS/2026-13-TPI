@@ -1,0 +1,61 @@
+services:
+  m7-api:
+    image: ghcr.io/frre-ds/m7-tarifas:sha-4eb27d6
+    container_name: m7_api
+    ports:
+      - "127.0.0.1:8007:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://m7:m7_dev@m7-db:5432/m7
+      KEYCLOAK_ISSUER_URI: http://localhost:8080/realms/ds-2026-realm
+      KEYCLOAK_JWKS_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+      AUTH_DISABLED: "false"
+      PASARELA_WEBHOOK_SECRET: m7_webhook_local_2026
+      CARGAR_REGLAS_INICIALES: "true"
+      COMISION_PLATAFORMA: "0.20"
+      REDIS_URL: redis://m7-redis:6379/0
+      OTEL_SDK_DISABLED: "true"
+      OTEL_SERVICE_NAME: m7-grupo06
+    depends_on:
+      m7-db:
+        condition: service_healthy
+      m7-redis:
+        condition: service_started
+    restart: unless-stopped
+
+  m7-consumidor:
+    image: ghcr.io/frre-ds/m7-tarifas:sha-4eb27d6
+    container_name: m7_consumidor
+    command: ["opentelemetry-instrument", "python", "-m", "app.eventos.consumidor"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://m7:m7_dev@m7-db:5432/m7
+      RABBITMQ_URL: ${RABBITMQ_URL_M6:?Configurar RabbitMQ}
+      OTEL_SDK_DISABLED: "true"
+      OTEL_SERVICE_NAME: m7-grupo06-consumidor
+    depends_on:
+      m7-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  m7-db:
+    image: postgres:16.15
+    container_name: m7_db
+    environment:
+      POSTGRES_DB: m7
+      POSTGRES_USER: m7
+      POSTGRES_PASSWORD: m7_dev
+    volumes:
+      - datos-m7:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m7 -d m7"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  m7-redis:
+    image: redis:7.4.1
+    container_name: m7_redis
+    restart: unless-stopped
+
+volumes:
+  datos-m7:

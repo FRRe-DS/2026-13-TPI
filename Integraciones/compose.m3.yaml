@@ -1,0 +1,65 @@
+services:
+  m3-app:
+    image: ghcr.io/frre-ds/conductores-grupo02:sha-f012067
+    container_name: m3_app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3003:3003"
+
+    environment:
+      SERVER_PORT: 3003
+      SPRING_PROFILES_ACTIVE: docker
+
+      # Base de datos
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/m3_db
+      SPRING_DATASOURCE_USERNAME: m3_user
+      SPRING_DATASOURCE_PASSWORD: m3_password
+
+      # Autenticación con M1
+      OIDC_ISSUER: http://localhost:8080/realms/ds-2026-realm
+      OIDC_JWKS_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+      OIDC_AUTH_URI: http://localhost:8080/realms/ds-2026-realm/protocol/openid-connect/auth
+      OIDC_TOKEN_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/token
+      OIDC_USERINFO_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/userinfo
+      OIDC_AUDIENCE: account
+      OIDC_WEB_CLIENT_ID: m3-web-client
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_AUTHENTICATION_METHOD: none
+      SESSION_COOKIE_SECURE: "false"
+
+      # Integración con otros módulos
+      M4_BASE_URL: http://host.docker.internal:4004
+      M5_BASE_URL: http://host.docker.internal:8000
+      M6_BASE_URL: http://host.docker.internal:3006
+
+      M3_SERVICE_READ_ROLES: SERVICIO,SCOPE_m3:drivers:read,ubicacion-be,solicitud-be,viajes-be
+      M3_M5_OFFER_ROLES: SERVICIO,solicitud-be
+      M5_TOKEN_SCOPE: m5:offers:respond
+      M5_RESPONSE_TIMEOUT_MS: 2000
+
+      M4_WORKER_ENABLED: "false"
+      M6_SYNC_ENABLED: "false"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: m3_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: m3_db
+      POSTGRES_USER: m3_user
+      POSTGRES_PASSWORD: m3_password
+
+    volumes:
+      - datos-m3:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m3_user -d m3_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-m3:

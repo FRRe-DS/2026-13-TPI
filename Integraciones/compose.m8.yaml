@@ -1,0 +1,75 @@
+services:
+  m8-api:
+    image: ghcr.io/frre-ds/2026-07-tpi:sha-cb34f875e53d5ecd49e7aa16f60b7e92a2ebfdc6
+    container_name: m8_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8088:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Logging__Console__FormatterName: json
+      ConnectionStrings__PostgresConnection: "Host=postgres;Port=5432;Database=m8;Username=m8;Password=m8_dev"
+      RabbitMQ__Host: host.docker.internal
+      RabbitMQ__Port: "5672"
+      RabbitMQ__User: m5
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD_M8:?Configurar RabbitMQ}
+      Redis__ConnectionString: redis:6379
+      Observabilidad__Habilitada: "false"
+      Proyeccion__RetrasoMs: "3000"
+      Auth__Emisor: http://localhost:8080/realms/ds-2026-realm
+      Auth__MetadataAddress: http://host.docker.internal:8080/realms/ds-2026-realm/.well-known/openid-configuration
+      Notificaciones__Smtp__Habilitado: "true"
+      Notificaciones__Smtp__Host: mailpit
+      Notificaciones__Smtp__Puerto: "1025"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: m8_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: m8
+      POSTGRES_USER: m8
+      POSTGRES_PASSWORD: m8_dev
+    volumes:
+      - datos-m8:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m8 -d m8"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: m8_redis
+    restart: unless-stopped
+    volumes:
+      - redis-m8:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: m8_mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  datos-m8:
+  redis-m8:

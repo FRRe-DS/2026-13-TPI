@@ -1,0 +1,71 @@
+services:
+  m9-api:
+    image: ghcr.io/frre-ds/m9_g9:latest
+    container_name: m9_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3009:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgresql://m9:m9_dev@m9db:5432/m9
+      DB_SSL: "false"
+
+      M2_URL: http://host.docker.internal:8082
+      M4_URL: http://host.docker.internal:4004
+      M5_URL: http://host.docker.internal:8000
+      M7_URL: http://host.docker.internal:8007
+      M8_URL: http://host.docker.internal:8088
+      TIMEOUT_MODULOS_MS: "3000"
+
+      KEYCLOAK_URL: http://host.docker.internal:8080
+      KEYCLOAK_REALM: ds-2026-realm
+      KEYCLOAK_CLIENT_ID: grupo-09
+      KEYCLOAK_CLIENT_SECRET: ${M9_CLIENT_SECRET:?Configurar credencial M9}
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/ds-2026-realm
+      AUTH_HABILITADA: "true"
+
+      RABBITMQ_URL: ${RABBITMQ_URL_M9:?Configurar RabbitMQ}
+      REDIS_URL: redis://m9redis:6379
+
+      ANTICIPACION_MINIMA_MINUTOS: "60"
+      ANTICIPACION_MAXIMA_DIAS: "30"
+      ACTIVACION_ANTICIPACION_MIN: "30"
+      RECORDATORIO_ANTICIPACION_MIN: "60"
+      INTERVALO_TAREAS_SEG: "60"
+      FRONT_URL: http://localhost:5173
+
+    depends_on:
+      m9db:
+        condition: service_healthy
+      m9redis:
+        condition: service_healthy
+
+  m9db:
+    image: postgres:16-alpine
+    container_name: m9db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: m9
+      POSTGRES_PASSWORD: m9_dev
+      POSTGRES_DB: m9
+    volumes:
+      - datos-m9:/var/lib/postgresql/data
+      - ./schema.m9.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m9 -d m9"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  m9redis:
+    image: redis:7-alpine
+    container_name: m9redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-m9:
