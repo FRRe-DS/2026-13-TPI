@@ -1,0 +1,57 @@
+services:
+  m6-api:
+    image: ghcr.io/frre-ds/m6-viajes-g12:sha-5a4ae76
+    container_name: m6_api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3006:3006"
+
+    environment:
+      PORT: "3006"
+
+      # Base de datos
+      DATABASE_URL: postgresql://m6:m6_dev@m6db:5432/m6?schema=public
+
+      # RabbitMQ compartido con M5
+      RABBITMQ_URL: ${RABBITMQ_URL_M6:?Configurar RabbitMQ}
+
+      # Autenticación con M1
+      ENABLE_DEMO_AUTH: "false"
+      AUTH_ISSUER: http://localhost:8080/realms/ds-2026-realm
+      AUTH_JWKS_URI: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/certs
+      AUTH_JWKS_TIMEOUT_MS: 3000
+      AUTH_CLIENT_ID: grupo-12
+      AUTH_CLIENT_SECRET: ${M6_CLIENT_SECRET:-}
+      AUTH_TOKEN_URL: http://host.docker.internal:8080/realms/ds-2026-realm/protocol/openid-connect/token
+
+      # Integración con M8
+      M8_API_URL: ""
+      M8_TIMEOUT_MS: 3000
+      M8_MAX_RETRIES: 1
+      M8_RETRY_DELAY_MS: 150
+
+    depends_on:
+      m6db:
+        condition: service_healthy
+
+  m6db:
+    image: postgres:16
+    container_name: m6db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: m6
+      POSTGRES_PASSWORD: m6_dev
+      POSTGRES_DB: m6
+
+    volumes:
+      - datos-m6:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U m6 -d m6"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-m6:
