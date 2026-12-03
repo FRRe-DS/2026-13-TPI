@@ -109,18 +109,9 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: ds2026
+      KC_HOSTNAME: localhost
     ports:
       - "8080:8080"
-
-  m2:
-    build: .
-    container_name: m5_m2_mock
-    restart: unless-stopped
-    command: uvicorn mocks.m2_mock:app --host 0.0.0.0 --port 8002
-    volumes:
-      - .:/app
-    ports:
-      - "8002:8002"
 
 volumes:
   mysql_data:
