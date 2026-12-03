@@ -73,6 +73,11 @@ def _extraer_roles(payload: dict) -> list[str]:
             roles.append(r)
     return roles
 
+def _exigir_roles(payload: dict, *permitidos: str, detalle: str) -> dict:
+    if not set(_extraer_roles(payload)) & set(permitidos):
+        raise HTTPException(status_code=403, detail=detalle)
+    return payload
+
 def validar_cliente(payload: dict = Depends(validar_token)):
     # Obtiene los roles del usuario desde el JWT.
     roles = _extraer_roles(payload)
@@ -84,25 +89,13 @@ def validar_cliente(payload: dict = Depends(validar_token)):
         )
     return payload
 
+def validar_servicio(payload: dict = Depends(validar_token)):
+    return _exigir_roles(payload, "SERVICIO",
+                         detalle="Se requiere un token de servicio autorizado")
 
 def validar_conductor(payload: dict = Depends(validar_token)):
-    roles = payload.get("realm_access", {}).get("roles", [])
-    if "CONDUCTOR" not in roles:
-        raise HTTPException(
-            status_code=403,
-            detail="El usuario no tiene permisos de conductor"
-        )
-    return payload
-
-
-def validar_servicio(payload: dict = Depends(validar_token)):
-    roles = payload.get("realm_access", {}).get("roles", [])
-    if "SERVICIO" not in roles:
-        raise HTTPException(
-            status_code=403,
-            detail="Se requiere un token de servicio autorizado"
-        )
-    return payload
+    return _exigir_roles(payload, "CONDUCTOR",
+                         detalle="El usuario no tiene permisos de conductor")
 
 
 def obtener_token_servicio() -> str:
@@ -145,3 +138,10 @@ def validar_cliente_opcional(
         return None
     payload = validar_token(credentials)
     return validar_cliente(payload)
+
+def puede_consultar_solicitud(usuario: dict, solicitud) -> bool:
+    roles = set(_extraer_roles(usuario))
+    if roles & {"OPERADOR", "SERVICIO"}:
+        return True
+    es_titular = str(solicitud.cliente_id).lower() == str(usuario.get("sub", "")).lower()
+    return "CLIENTE" in roles and es_titular

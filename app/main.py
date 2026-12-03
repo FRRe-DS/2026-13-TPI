@@ -32,7 +32,10 @@ from app.models.evento_notificacion import EventoNotificacion
 from app.routers import oferta, busqueda, trazabilidad
 
 # Autenticación y autorización mediante M1 (Keycloak).
-from app.auth import validar_cliente, validar_servicio, obtener_token_servicio, validar_token
+from app.auth import (
+    validar_cliente, validar_servicio, obtener_token_servicio,
+    validar_token, puede_consultar_solicitud,
+)
 from app.services.clientes import validar_estado_cuenta
 from app.services.estimacion import consultar_distancia, consultar_tarifa
 from app.services.busqueda import iniciar_busqueda
@@ -588,18 +591,7 @@ def obtener_solicitud(
         raise HTTPException(404, "Solicitud no encontrada")
 
     # Verificar los permisos de acceso.
-    roles = payload.get("realm_access", {}).get("roles", [])
-
-    es_titular = (
-        "CLIENTE" in roles
-        and payload.get("sub") == solicitud.cliente_id
-    )
-
-    es_autorizado = (
-        "OPERADOR" in roles or "SERVICIO" in roles
-    )
-
-    if not es_titular and not es_autorizado:
+    if not puede_consultar_solicitud(payload, solicitud):
         raise HTTPException(403, "Acceso no autorizado")
 
     # Devolver el estado actual sin modificar la solicitud.

@@ -199,6 +199,14 @@
         <input id="idemKey" type="text" value="test-jwt-001" />
       </div>
       <div>
+        <label for="reservaId">Reserva ID (UUID, se genera si está vacío)</label>
+        <input id="reservaId" type="text" placeholder="Ej: 22222222-2222-2222-2222-222222222222" />
+      </div>
+      <div>
+        <label for="clienteIdReserva">Cliente ID (sub del cliente)</label>
+        <input id="clienteIdReserva" type="text" placeholder="UUID del cliente1" />
+      </div>
+      <div>
         <label for="tipoVehiculo">Tipo de vehículo</label>
         <select id="tipoVehiculo">
           <option value="AUTO">AUTO</option>
@@ -210,6 +218,8 @@
     <button onclick="probarGetSolicitud()">GET /api/v1/solicitudes/{id} (valida token y rol)</button>
     <button onclick="probarTrazabilidad()">GET /api/v1/solicitudes/{id}/trazabilidad</button>
     <button class="verde" onclick="probarCrearSolicitud()">POST /api/v1/solicitudes (crea si M2 responde)</button>
+    <button class="azul" onclick="probarDesdeReserva()">POST /api/v1/solicitudes/desde-reserva (token
+      SERVICIO)</button>
     <p class="nota">
       Tip para explicar en la exposición: si el token es inválido o falta, M5 devuelve <strong>401</strong>; si el rol o
       titular no coincide, devuelve <strong>403</strong>; si pasa auth pero falta M2/M4, puede devolver
@@ -365,6 +375,41 @@
       llamarM5("/api/v1/solicitudes", {
         method: "POST",
         headers: getHeadersM5({ "Idempotency-Key": idem }),
+        body: JSON.stringify(body)
+      });
+    }
+    function nuevoUuid() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    function probarDesdeReserva() {
+      const campoReserva = document.getElementById("reservaId");
+      let reservaId = campoReserva.value.trim();
+      if (!reservaId) {
+        reservaId = nuevoUuid();
+        campoReserva.value = reservaId;
+      }
+
+      const clienteId = document.getElementById("clienteIdReserva").value.trim();
+      if (!clienteId) return alert("Ingresá el cliente_id (UUID) del cliente.");
+
+      const body = {
+        reserva_id: reservaId,
+        cliente_id: clienteId,
+        origen_latitud: -27.451,
+        origen_longitud: -58.986,
+        destino_latitud: -27.465,
+        destino_longitud: -58.975,
+        tipo_vehiculo: document.getElementById("tipoVehiculo").value
+      };
+
+      llamarM5("/api/v1/solicitudes/desde-reserva", {
+        method: "POST",
+        headers: getHeadersM5(),
         body: JSON.stringify(body)
       });
     }

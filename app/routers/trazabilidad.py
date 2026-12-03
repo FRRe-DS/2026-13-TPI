@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
-from app.auth import validar_token
+from app.auth import validar_token, puede_consultar_solicitud
 from app.database import obtener_db
 from app.models.solicitud import Solicitud
 from app.models.trazabilidad import TipoEventoDespacho
@@ -40,19 +40,7 @@ def consultar_trazabilidad(
             detail="Solicitud no encontrada",
         )
 
-    # Verificar los permisos del usuario autenticado.
-    roles = usuario.get("realm_access", {}).get("roles", [])
-
-    es_titular = (
-        "CLIENTE" in roles
-        and solicitud.cliente_id == usuario.get("sub")
-    )
-
-    tiene_permiso = (
-        "OPERADOR" in roles or "SERVICIO" in roles
-    )
-
-    if not es_titular and not tiene_permiso:
+    if not puede_consultar_solicitud(usuario, solicitud):
         raise HTTPException(
             status_code=403,
             detail="No tiene permisos para consultar esta solicitud",
