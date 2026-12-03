@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,8 +14,17 @@
       background: #f5f7fa;
       color: #1f2937;
     }
-    h1 { margin-bottom: 4px; }
-    .sub { color: #4b5563; margin-top: 0; margin-bottom: 20px; }
+
+    h1 {
+      margin-bottom: 4px;
+    }
+
+    .sub {
+      color: #4b5563;
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+
     .card {
       background: #ffffff;
       border: 1px solid #d1d5db;
@@ -22,19 +32,24 @@
       padding: 16px;
       margin-bottom: 16px;
     }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 10px;
       margin-bottom: 12px;
     }
+
     label {
       display: block;
       font-size: 13px;
       font-weight: bold;
       margin-bottom: 4px;
     }
-    input, select, textarea {
+
+    input,
+    select,
+    textarea {
       width: 100%;
       box-sizing: border-box;
       padding: 8px;
@@ -43,11 +58,13 @@
       font-size: 14px;
       font-family: inherit;
     }
+
     textarea {
       min-height: 76px;
       font-family: Consolas, monospace;
       font-size: 12px;
     }
+
     button {
       background: #2563eb;
       color: white;
@@ -59,11 +76,27 @@
       margin-right: 8px;
       margin-top: 4px;
     }
-    button:hover { background: #1d4ed8; }
-    button.verde { background: #16a34a; }
-    button.verde:hover { background: #15803d; }
-    button.secundario { background: #4b5563; }
-    button.secundario:hover { background: #374151; }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    button.verde {
+      background: #16a34a;
+    }
+
+    button.verde:hover {
+      background: #15803d;
+    }
+
+    button.secundario {
+      background: #4b5563;
+    }
+
+    button.secundario:hover {
+      background: #374151;
+    }
+
     pre {
       background: #111827;
       color: #f9fafb;
@@ -74,15 +107,25 @@
       min-height: 130px;
       white-space: pre-wrap;
     }
+
     .nota {
       font-size: 13px;
       color: #4b5563;
       margin-top: 8px;
     }
-    .ok { color: #15803d; font-weight: bold; }
-    .warn { color: #b45309; font-weight: bold; }
+
+    .ok {
+      color: #15803d;
+      font-weight: bold;
+    }
+
+    .warn {
+      color: #b45309;
+      font-weight: bold;
+    }
   </style>
 </head>
+
 <body>
   <h1>Prueba de Keycloak y Validación de Tokens — M5</h1>
   <p class="sub">Obtené un JWT desde Keycloak, inspeccioná sus claims/roles y probá cómo lo valida la API de M5.</p>
@@ -125,14 +168,16 @@
     </div>
     <button class="verde" onclick="pedirTokenKeycloak()">Pedir token a Keycloak</button>
     <button class="secundario" onclick="decodificarToken()">Inspeccionar JWT pegado</button>
-    <p class="nota">Si Keycloak pide un usuario de prueba o client_secret y no los tenés aún, podés pegar un JWT válido directamente abajo.</p>
+    <p class="nota">Si Keycloak pide un usuario de prueba o client_secret y no los tenés aún, podés pegar un JWT válido
+      directamente abajo.</p>
   </div>
 
   <!-- 2. TOKEN Y CONTENIDO DECODIFICADO -->
   <div class="card">
     <h2>2. Access Token (JWT) y Claims</h2>
     <label for="jwtToken">Bearer Access Token</label>
-    <textarea id="jwtToken" placeholder="Pegá acá el access_token o generálo en el paso 1..." oninput="decodificarToken()"></textarea>
+    <textarea id="jwtToken" placeholder="Pegá acá el access_token o generálo en el paso 1..."
+      oninput="decodificarToken()"></textarea>
     <p class="nota" id="resumenJwt">Sin token cargado.</p>
     <pre id="jwtDecodificado">{}</pre>
   </div>
@@ -154,6 +199,14 @@
         <input id="idemKey" type="text" value="test-jwt-001" />
       </div>
       <div>
+        <label for="reservaId">Reserva ID (UUID, se genera si está vacío)</label>
+        <input id="reservaId" type="text" placeholder="Ej: 22222222-2222-2222-2222-222222222222" />
+      </div>
+      <div>
+        <label for="clienteIdReserva">Cliente ID (sub del cliente)</label>
+        <input id="clienteIdReserva" type="text" placeholder="UUID del cliente1" />
+      </div>
+      <div>
         <label for="tipoVehiculo">Tipo de vehículo</label>
         <select id="tipoVehiculo">
           <option value="AUTO">AUTO</option>
@@ -165,8 +218,12 @@
     <button onclick="probarGetSolicitud()">GET /api/v1/solicitudes/{id} (valida token y rol)</button>
     <button onclick="probarTrazabilidad()">GET /api/v1/solicitudes/{id}/trazabilidad</button>
     <button class="verde" onclick="probarCrearSolicitud()">POST /api/v1/solicitudes (crea si M2 responde)</button>
+    <button class="azul" onclick="probarDesdeReserva()">POST /api/v1/solicitudes/desde-reserva (token
+      SERVICIO)</button>
     <p class="nota">
-      Tip para explicar en la exposición: si el token es inválido o falta, M5 devuelve <strong>401</strong>; si el rol o titular no coincide, devuelve <strong>403</strong>; si pasa auth pero falta M2/M4, puede devolver <strong>503</strong>.
+      Tip para explicar en la exposición: si el token es inválido o falta, M5 devuelve <strong>401</strong>; si el rol o
+      titular no coincide, devuelve <strong>403</strong>; si pasa auth pero falta M2/M4, puede devolver
+      <strong>503</strong>.
     </p>
   </div>
 
@@ -287,7 +344,7 @@
         const res = await fetch(url, opciones);
         const texto = await res.text();
         let cuerpo = texto;
-        try { cuerpo = JSON.parse(texto); } catch (_) {}
+        try { cuerpo = JSON.parse(texto); } catch (_) { }
         mostrarSalida(`M5 API — Código HTTP: ${res.status}`, cuerpo);
       } catch (err) {
         mostrarSalida("M5 API — ERROR DE RED", { mensaje: String(err), url });
@@ -321,6 +378,42 @@
         body: JSON.stringify(body)
       });
     }
+    function nuevoUuid() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    function probarDesdeReserva() {
+      const campoReserva = document.getElementById("reservaId");
+      let reservaId = campoReserva.value.trim();
+      if (!reservaId) {
+        reservaId = nuevoUuid();
+        campoReserva.value = reservaId;
+      }
+
+      const clienteId = document.getElementById("clienteIdReserva").value.trim();
+      if (!clienteId) return alert("Ingresá el cliente_id (UUID) del cliente.");
+
+      const body = {
+        reserva_id: reservaId,
+        cliente_id: clienteId,
+        origen_latitud: -27.451,
+        origen_longitud: -58.986,
+        destino_latitud: -27.465,
+        destino_longitud: -58.975,
+        tipo_vehiculo: document.getElementById("tipoVehiculo").value
+      };
+
+      llamarM5("/api/v1/solicitudes/desde-reserva", {
+        method: "POST",
+        headers: getHeadersM5(),
+        body: JSON.stringify(body)
+      });
+    }
   </script>
 </body>
+
 </html>
